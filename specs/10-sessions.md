@@ -6,8 +6,8 @@
 
 ### Table
 
-1. `user_session` sits in `user/schema.ts` ([05](./05-database.md) rule 3): `id` (a UUID, 05 rule 22, since the cookie holds it), `userId`, `secretHash`, `createdAt`, `expiresAt`, and a `revoked` soft-delete group (05 rule 28). `secretHash` is a `blob`. `CHECK`s: `secretHash` is 32 bytes, `expiresAt` is after `createdAt`, and `revokedAt` isn't before `createdAt`. `userId` is indexed (05 rule 33).
-2. Sessions store no IP or user agent, which closing would have to erase (05 rule 36); the insert's audit entry already holds the IP ([08](./08-audit-logging.md) rule 15).
+1. `user_session` sits in `user/schema.ts` ([05](./05-database.md) rule 3): `id` (a UUID, 05 rule 23, since the cookie holds it), `userId`, `secretHash`, `createdAt`, `expiresAt`, and a `revoked` soft-delete group (05 rule 29). `secretHash` is a `blob`. `CHECK`s: `secretHash` is 32 bytes, `expiresAt` is after `createdAt`, and `revokedAt` isn't before `createdAt`. `userId` is indexed (05 rule 34).
+2. Sessions store no IP or user agent, which closing would have to erase (05 rule 37); the insert's audit entry already holds the IP ([08](./08-audit-logging.md) rule 15).
 3. Reason codes are snake-case `[actor]_[verb]`, the prefix naming who decided: `user_`, `admin_`, `system_` (no user acts), or `cascade_` (a parent row ended), so an audit entry shows it without resolving `[verb]By`. `revokedReason` starts with `user_logged_out`.
 
 ### Token
@@ -34,18 +34,18 @@
 ### Logout
 
 16. `logout` is a remote form, since SvelteKit's CSRF check rejects a cross-site `POST` but not a `GET`. It revokes the session with `revokeUserSession` (`user_logged_out`, by its user), deletes the cookie, and redirects (`303`) home. Without a session, or when `revokeUserSession` returns a code, it still deletes the cookie and redirects.
-17. `revokeUserSession` fails with a code when the session isn't active, or the actor isn't a user or `null` ([06](./06-commands.md) rule 18).
+17. `revokeUserSession` fails with a code when the session isn't active, or the actor isn't a user or `null` ([06](./06-commands.md) rule 17).
 
 ### Purge
 
-18. `purgeUserSessions`, a CLI-only command (06 rule 15), deletes sessions more than 4 days past their expiry or revocation and returns the count, so with a daily run none outlives 5 days: 개인정보 is destroyed 지체 없이 once its purpose ends ([개인정보 보호법](https://www.law.go.kr/법령/개인정보보호법) 제21조 ①), which [표준 개인정보 보호지침](https://www.law.go.kr/행정규칙/표준개인정보보호지침) 제10조 ① reads as within 5 days.
+18. `purgeUserSessions`, a CLI-only command (06 rule 14), deletes sessions more than 4 days past their expiry or revocation and returns the count, so with a daily run none outlives 5 days: 개인정보 is destroyed 지체 없이 once its purpose ends ([개인정보 보호법](https://www.law.go.kr/법령/개인정보보호법) 제21조 ①), which [표준 개인정보 보호지침](https://www.law.go.kr/행정규칙/표준개인정보보호지침) 제10조 ① reads as within 5 days.
 19. `cli/db/purge.ts` (08 rule 26) runs it and prints its count.
 20. It runs daily through 08 rule 27's sample units.
 
 ### Tests
 
 21. `seedUser` and `seedUserSession` live in `src/db/server/app/testing.ts` ([09](./09-e2e-harness.md) rule 19). `seedUserSession` returns the cookie value with the row.
-22. Unit tests cover token parsing (canonical and each malformed form) and each command (06 rule 26).
+22. Unit tests cover token parsing (canonical and each malformed form) and each command (06 rule 25).
 23. E2E tests cover the cookie lifecycle on `/account`: kept, extended, and deleted for each failed case (rule 10), and logout.
 
 ## Files
@@ -66,7 +66,7 @@
 - `cli/db/app/user/commands.ts`: `purgeUserSessions`.
 - `cli/db/purge.ts`: runs `purgeUserSessions`.
 - `tests/session.e2e.ts`
-- `drizzle/app/[timestamp]_init/` regenerated (05 rule 13).
+- `drizzle/app/[timestamp]_init/` regenerated (05 rule 14).
 
 ## Checks
 

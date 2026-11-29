@@ -36,18 +36,23 @@
 16. A layout's guard protects neither its pages' `load`s, which run alongside it, nor their remote functions, which SvelteKit calls directly. Each `load` and remote function in `(user)` guards itself.
 17. Links use `resolve()` with a pathname (`resolve('account')`), and a route ID only when a parameter needs filling, since a route ID carries groups like `/(user)/account` ([sveltejs/kit#14529](https://github.com/sveltejs/kit/issues/14529)).
 
+### Tabs
+
+18. After `logout` (10 rule 16) or a login (11) succeeds, the tab posts `null` on a `session` `BroadcastChannel`. The message carries no data, since each tab re-reads the session itself (rule 19).
+19. When a `session` message arrives, the tab becomes visible, or the page is restored from the back/forward cache, the root layout re-reads `getSessionUserId` (rule 14) and reloads if it changed, dropping client state (e.g. the Sentry user ID, 13 rule 9). A failed read changes nothing, so going offline isn't a logout.
+
 ### Toasts
 
-18. The root layout has one toast stack, with `role="status"`: an offline toast while the browser is offline, and a new-version toast with a reload button once `updated.current` is set.
-19. Once a new version is detected, a client navigation becomes a full load, since the old client would call the new server's remote functions ([04](./04-build-output.md) rule 11 keeps only its chunks working). Until a reload, the old page's remote calls may fail; accepted.
+20. The root layout has one toast stack, with `role="status"`: an offline toast while the browser is offline, and a new-version toast with a reload button once `updated.current` is set.
+21. Once a new version is detected, a client navigation becomes a full load, since the old client would call the new server's remote functions ([04](./04-build-output.md) rule 11 keeps only its chunks working). Until a reload, the old page's remote calls may fail; accepted.
 
 ### Forms
 
-20. `StyledForm` takes a remote form's attributes and lays out its labels, text-like controls, and `aria-invalid` controls, with styles a control's utilities still override. `FieldIssues` renders a field's issues after its label. 11's forms use both.
+22. `StyledForm` takes a remote form's attributes and lays out its labels, text-like controls, and `aria-invalid` controls, with styles a control's utilities still override. `FieldIssues` renders a field's issues after its label. 11's forms use both.
 
 ### Tests
 
-21. E2E tests cover titles, the default robots tag and a page's override, the error page for 404, 401 (the login link's `returnTo`), and 5xx, `/clear-site-data`, both toasts (offline through the browser context; a new version by fulfilling `_app/version.json`), the home button for both states, and the `(user)` header.
+23. E2E tests cover titles, the default robots tag and a page's override, the error page for 404, 401 (the login link's `returnTo`), and 5xx, `/clear-site-data`, both toasts (offline through the browser context; a new version by fulfilling `_app/version.json`), the home button for both states, the `(user)` header, and tabs following a session change (two pages in one browser context).
 
 ## Files
 
@@ -63,6 +68,7 @@
 - `src/routes/(user)/account/`: moved from `src/routes/account/`.
 - `src/routes/clear-site-data/+server.ts`
 - `src/routes/layout.css`: `page-*` utilities changed.
+- `src/lib/auth/channel.ts`: `sessionChannel`.
 - `src/lib/components/StyledForm.svelte`
 - `src/lib/components/FieldIssues.svelte`
 - `AGENTS.md`: the UI language list; the default-message rule names `src/hooks.ts`.
@@ -73,6 +79,8 @@
 - [ ] Each page's title follows rule 5, and the default robots tag is `noindex, nofollow`; a sample page's `robots` replaces it.
 - [ ] A 404, a 401 (with `returnTo`), and a 5xx (with a sample route) render their Korean titles and links.
 - [ ] `/clear-site-data` logs out and responds with the header; a cross-site `POST` is rejected. With the session query or revoking made to throw, it still sends the header, deletes the cookie, and redirects.
+- [ ] After logout in one tab, another tab on `/account` shows the 401 page without being focused; after a login as another user, it shows that user. The tab that logged out or in doesn't reload.
+- [ ] A tab shown after its session was revoked by a command reloads into the 401 page; shown while offline, it stays.
 - [ ] Offline and new-version toasts appear, and a navigation after a new version is a full load.
 - [ ] Home is prerendered and switches its button for a session.
 - [ ] A remote function and a sample `+page.server.ts` `load` in `(user)` without their own guard leak to a request without a session; with their guard, they return a `401`.

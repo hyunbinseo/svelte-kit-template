@@ -59,7 +59,7 @@ export default defineConfig(
 							message: 'Use vite-plus/test.',
 						},
 						{
-							group: ['./*', '../*', '!./$types.ts', '$lib', '$lib/*'],
+							group: ['./*', '../*', '!./$types.ts'],
 							message: 'Use a subpath import (#…).',
 						},
 					],

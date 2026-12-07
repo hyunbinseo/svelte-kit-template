@@ -20,7 +20,7 @@
 ### Copy
 
 8. UI copy is Korean, inline in the page or module that shows it, or in `src/lib/auth/errors.ts` ([11](./11-login-and-onboarding.md) rule 29), `src/hooks.ts` (rule 9), or `src/app.html`. Hangul appears nowhere else in `src/` (not in identifiers, logs, or stored values), so one search finds every string to translate.
-9. Valibot's messages are Korean, set once in `src/hooks.ts`, which runs on the server and the client: one generic global message, plus specific messages for the actions forms use (e.g. `email`). They hold no input value, and [03](./03-environment.md) rule 13's test also runs with them set. No schema passes its own message, so `AGENTS.md`'s default-message rule holds. Not `@valibot/i18n`, a new dependency whose messages echo the input.
+9. Valibot's messages are Korean, set once in `src/hooks.ts`, which runs on the server and the client: one generic global message, plus specific messages for the actions forms use (e.g. `email`). They hold no input value, and [03](./03-environment.md) rule 12's test also runs with them set. No schema passes its own message, so `AGENTS.md`'s default-message rule holds. Not `@valibot/i18n`, a new dependency whose messages echo the input.
 10. `AGENTS.md` lists what switching the UI language touches: the copy in each place rule 8 names, `lang` in `src/app.html`, and Valibot's messages.
 
 ### Error Page
@@ -85,7 +85,7 @@
 - [ ] Home is prerendered and switches its button for a session.
 - [ ] A remote function and a sample `+page.server.ts` `load` in `(user)` without their own guard leak to a request without a session; with their guard, they return a `401`.
 - [ ] A form's Valibot issue shows a Korean message holding no input value.
-- [ ] 03 rule 13's test passes with `src/hooks.ts`'s messages set, and fails when one echoes the input.
+- [ ] 03 rule 12's test passes with `src/hooks.ts`'s messages set, and fails when one echoes the input.
 - [ ] Under an open modal `<dialog>`, the page doesn't scroll or shift (by hand, at mobile and desktop widths).
 - [ ] The background doesn't rescale as mobile browser bars move (by hand).
 - [ ] With JS disabled, the `<noscript>` warning shows.

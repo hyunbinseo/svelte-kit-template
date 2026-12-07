@@ -6,8 +6,8 @@
 
 ### Server
 
-1. `vpr test:e2e` runs Playwright with `MODE=e2e` ([03](./03-environment.md) rule 18). `playwright.config.ts` imports `cli/lib/env.ts`, as tool configs do (03 rule 19).
-2. Playwright's `webServer` runs `vpr db:reset:e2e` (reset, then migrate), `vpr build:e2e`, and `vpr start:e2e`, which starts the built server as `vpr start` does, with mode `e2e`'s env files in place of production's (03 rule 21). Not `vpr dev` or `vpr preview`, so tests run the server production runs, its startup migration check included ([05](./05-database.md) rule 19). Not in `globalSetup`, which Playwright runs after starting the server.
+1. `vpr test:e2e` runs Playwright with `MODE=e2e` ([03](./03-environment.md) rule 17). `playwright.config.ts` imports `cli/lib/env.ts`, as tool configs do (03 rule 18).
+2. Playwright's `webServer` runs `vpr db:reset:e2e` (reset, then migrate), `vpr build:e2e`, and `vpr start:e2e`, which starts the built server as `vpr start` does, with mode `e2e`'s env files in place of production's (03 rule 20). Not `vpr dev` or `vpr preview`, so tests run the server production runs, its startup migration check included ([05](./05-database.md) rule 19). Not in `globalSetup`, which Playwright runs after starting the server. In mode `e2e`, `vite.config.ts` sets `paths.origin` to the e2e server's `http://localhost` URL, since adapter-node defaults to `https` and would reject plain-HTTP form POSTs and remote calls.
 3. The server inherits the variables `cli/lib/env.ts` loaded into Playwright's process, so its own env-file flags add nothing: both read mode `e2e`'s files.
 4. The e2e build replaces a local `vpr build`'s output; accepted.
 5. A server already listening on the e2e port is never reused, since it may hold another run's database or build; the run fails before resetting.
@@ -49,6 +49,7 @@
 - `cli/db/reset-e2e.ts`
 - `cli/db/client.ts`: `openDbs` takes an optional `pathname`.
 - `playwright.config.ts`
+- `vite.config.ts`: `paths.origin` in mode `e2e`.
 
 ## Checks
 
@@ -56,7 +57,7 @@
 - [ ] `vpr test:e2e` fails while another process listens on the e2e port, and the e2e data is unchanged.
 - [ ] With a pending migration that `db:reset:e2e` doesn't apply, the server fails to start.
 - [ ] `vpr db:reset:e2e` deletes and recreates the e2e data and leaves `data/development/` intact. `MODE=development node cli/db/reset-e2e.ts` fails without a stack and deletes nothing.
-- [ ] A row seeded through `db` is read by a sample remote query, and an entry the server stored is read through `auditDb`. A seed's entry has `tests/fixtures.ts` as its `pathname`.
+- [ ] A row seeded through `db` is read by a sample remote query, a sample form POST passes SvelteKit's CSRF check, and an entry the server stored is read through `auditDb`. A seed's entry has `tests/fixtures.ts` as its `pathname`.
 - [ ] A sample `serial` test sees no `user` rows.
 - [ ] A `test.only` fails the run.
 - [ ] Importing `test` from `@playwright/test` in a `*.e2e.ts` file fails lint.

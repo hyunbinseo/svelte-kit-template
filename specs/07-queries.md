@@ -6,7 +6,7 @@
 
 ### Boundary
 
-1. Modules in `src/` outside `src/db/` (remote files, `+server`, `+page.server`, `+layout.server`, `hooks.server`, `$lib/server`) don't build SQL, so they read as what they do, not how they query. Lint bans their value imports of `drizzle-orm` (and its subpaths) and `schema.ts`, and any property access on `db`. Passing `db` to a query or command, and type imports for key types ([06](./06-commands.md) rule 9), stay allowed. The `db` ban matches by name, so an alias or destructuring gets past it; accepted.
+1. Modules in `src/` outside `src/db/` (remote files, `+server`, `+page.server`, `+layout.server`, `hooks.server`, `src/lib/server`) don't build SQL, so they read as what they do, not how they query. Lint bans their value imports of `drizzle-orm` (and its subpaths) and `schema.ts`, and any property access on `db`. Passing `db` to a query or command, and type imports for key types ([06](./06-commands.md) rule 9), stay allowed. The `db` ban matches by name, so an alias or destructuring gets past it; accepted.
 2. `db.transaction` also takes `behavior: 'deferred'` (06 rule 1), whose `tx` only reads. It and `DrizzleDb` have no `insert`, `update`, `delete`, `run`, or `with` (its builder can write), so only an immediate `tx`, opened only in commands and tests (06 rule 7), can write. Raw SQL through `all`, `get`, or `values` gets past them; accepted. Without `with`, a query can't use a CTE; accepted.
 3. Commands and CLI scripts may build SQL: a command's SQL sits beside its guards.
 4. Lint bans `sql.raw` and `inlineParams` everywhere, so values stay bound and out of error text ([05](./05-database.md) rule 12). Identifiers use `sql.identifier`; `sql.raw` on a constant takes an inline disable.
@@ -30,7 +30,7 @@
 
 ## Checks
 
-- [ ] A value import of `drizzle-orm` or a `schema.ts`, and `db.select`, fail lint in a remote file, a `+page.server.ts`, `hooks.server.ts`, and a `$lib/server` module; a type import and `findX(db, …)` pass.
+- [ ] A value import of `drizzle-orm` or a `schema.ts`, and `db.select`, fail lint in a remote file, a `+page.server.ts`, `hooks.server.ts`, and a `src/lib/server` module; a type import and `findX(db, …)` pass.
 - [ ] `db.insert`, `db.update`, `db.delete`, and `db.run` fail `vpr check`, on `db` and a deferred `tx`; the same calls on an immediate `tx` pass.
 - [ ] A sample query accepts `db`, an immediate `tx`, and a deferred `tx`, and `db.insert` inside it fails `vpr check`.
 - [ ] In a query file, a deferred transaction passes lint and an immediate one fails; in a command file, a deferred one fails.

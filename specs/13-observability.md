@@ -7,7 +7,7 @@
 ### Setup
 
 1. This spec adds `@sentry/sveltekit` and `@sentry/node` if the user approves; otherwise it's dropped. `cli/` uses only `@sentry/node`, since the canary catches `@sentry/sveltekit`'s SvelteKit types ([02](./02-cli-separation.md) rule 6).
-2. `SENTRY_DSN` is optional, public, and static, since it's no secret ([03](./03-environment.md) rule 22). Sentry sends only while `SENTRY_DSN` is set, and only in modes `preview` and `production`, so test runs that fail on purpose send nothing. The mode is the `environment`.
+2. `SENTRY_DSN` is optional, public, and static, since it's no secret ([03](./03-environment.md) rule 21). Sentry sends only while `SENTRY_DSN` is set, and only in modes `preview` and `production`, so test runs that fail on purpose send nothing. The mode is the `environment`.
 3. Every `init` (client, server, CLI) spreads one options object, `sentryOptions`, adding only `dsn`, `environment`, and `release`. Its module imports no `$app/*`, and it `satisfies` `@sentry/node`'s option type, since even a type import of `@sentry/sveltekit` would break `cli/`'s canary. `src/lib/sentry/kit.ts` checks it against `@sentry/sveltekit`'s type. No third Sentry package is imported.
 
 ### Data
@@ -36,7 +36,7 @@
 ### Releases
 
 18. `release` is SvelteKit's `version.name`: the commit SHA in a release build ([04](./04-build-output.md) rule 1).
-19. Source maps are uploaded only by a release build (04 rule 1's SHA variable set) with `SENTRY_AUTH_TOKEN` in its environment, never an env file (03 rule 20). The token is in `BuildEnvSchema`, not app env. Uploaded maps are deleted from the output, so they're never served. The plugin's telemetry is off, and its output goes to stderr (04 rule 3).
+19. Source maps are uploaded only by a release build (04 rule 1's SHA variable set) with `SENTRY_AUTH_TOKEN` in its environment, never an env file (03 rule 19). The token is in `BuildEnvSchema`, not app env. Uploaded maps are deleted from the output, so they're never served. The plugin's telemetry is off, and its output goes to stderr (04 rule 3).
 20. The plugin's release name is that SHA variable, not detected from git, since a release holds no `.git`.
 
 ### CLI

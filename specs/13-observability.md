@@ -1,6 +1,6 @@
 # 13 Observability
 
-**Goal**: Errors and sampled traces from the client, the server, and CLI scripts reach Sentry, with no personal data beyond the internal user ID.
+**Goal**: Errors and traces reach Sentry, with no personal data beyond the internal user ID.
 
 ## Rules
 

@@ -1,6 +1,6 @@
 # 08 Audit Logging
 
-**Goal**: Every write to the app database, from SvelteKit or the CLI, is stored in a separate audit database before it runs, and kept only as long as the law requires.
+**Goal**: Every write to the app database is stored in a separate audit database before it runs. Entries are kept only as long as the law requires.
 
 ## Rules
 

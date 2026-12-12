@@ -1,6 +1,6 @@
 # 02 CLI Separation
 
-**Goal**: Node-only scripts live in `cli/`, run with plain `node`, and a type check fails if they reach SvelteKit or Vite-only APIs.
+**Goal**: Node-only scripts live in `cli/`, run with plain `node`, and fail type-checking if they reach SvelteKit or Vite-only APIs.
 
 ## Rules
 

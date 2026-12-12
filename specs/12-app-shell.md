@@ -1,6 +1,6 @@
 # 12 App Shell
 
-**Goal**: Every page shares one layout, head, error page, and form styling, with Korean copy, and tells the user when they're offline or a new version is out.
+**Goal**: The root layout syncs the session across tabs and shows offline and new-version toasts; forms can opt into a shared style.
 
 ## Rules
 

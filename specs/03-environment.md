@@ -1,6 +1,6 @@
 # 03 Environment
 
-**Goal**: Every env var is declared once with a schema, and SvelteKit and CLI scripts load and validate it the same way in every mode.
+**Goal**: Every env var is declared once, and SvelteKit and CLI scripts validate it the same way.
 
 ## Rules
 

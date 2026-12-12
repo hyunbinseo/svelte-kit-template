@@ -1,6 +1,6 @@
 # 05 Database
 
-**Goal**: SvelteKit, CLI scripts, and tests open the app's SQLite database the same way, from a schema that follows one set of conventions and ships its migrations.
+**Goal**: SvelteKit, CLI scripts, and tests open each SQLite database the same way, on a conventional schema that changes only through migrations.
 
 ## Rules
 

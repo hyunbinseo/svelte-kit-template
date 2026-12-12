@@ -1,6 +1,6 @@
 # 04 Build Output
 
-**Goal**: Production runs releases ([build, release, run](https://12factor.net/build-release-run)): immutable builds of one commit, each with its own Node.js, switched by activating a SHA.
+**Goal**: Production runs immutable releases ([build, release, run](https://12factor.net/build-release-run)).
 
 ## Rules
 

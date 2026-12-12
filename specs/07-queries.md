@@ -1,6 +1,6 @@
 # 07 Queries
 
-**Goal**: SvelteKit server modules read through queries and write through commands ([CQRS](https://martinfowler.com/bliki/CQRS.html)), so they hold no SQL.
+**Goal**: SvelteKit server modules read through queries ([CQRS](https://martinfowler.com/bliki/CQRS.html)), so they hold no SQL.
 
 ## Rules
 

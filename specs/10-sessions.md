@@ -1,6 +1,6 @@
 # 10 Sessions
 
-**Goal**: A browser holds a session cookie that the server checks against a stored hash on every request, extends while it's used, and revokes on logout, following [The Copenhagen Book](https://thecopenhagenbook.com/sessions).
+**Goal**: Browsers hold sessions the server checks and can revoke, following [Pilcrow's auth book](https://auth.pilcrowonpaper.com/sessions).
 
 ## Rules
 

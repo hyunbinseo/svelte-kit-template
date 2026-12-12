@@ -1,6 +1,6 @@
 # 09 E2E Harness
 
-**Goal**: Playwright tests run against the built server in mode `e2e`, on a fresh database they can seed directly, in parallel and without depending on UI copy.
+**Goal**: Playwright tests run in parallel against the built server, on a fresh database. They never find elements by UI copy.
 
 ## Rules
 

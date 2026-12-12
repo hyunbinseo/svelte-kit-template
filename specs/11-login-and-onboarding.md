@@ -1,6 +1,6 @@
 # 11 Login and Onboarding
 
-**Goal**: A person signs in with a code sent to their email, becoming a user on first success, completes onboarding once, and can close their account, erasing their personal data.
+**Goal**: A person signs in with an emailed code, onboards once, and can close their account, erasing their personal data.
 
 ## Rules
 
@@ -19,7 +19,7 @@
 ### Codes
 
 7. A code is random digits from `node:crypto`. Its length, lifetime, and attempt limit live in `src/lib/auth/config.ts`, with the sign-up switch (rule 13).
-8. The code is bound to the browser that requested it ([email code authentication](https://thecopenhagenbook.com/email-verification)): the login cookie holds `[loginId].[secret]` (10 rules 4–5), and `codeHash` is the SHA-256 of the secret followed by the code, so neither a leaked database nor audit params can crack a code, and no server key is needed. A code is useless without the cookie, so there's no same-IP check.
+8. The code is bound to the browser that requested it ([email code authentication](https://auth.pilcrowonpaper.com/email-code-authentication)): the login cookie holds `[loginId].[secret]` (10 rules 4–5), and `codeHash` is the SHA-256 of the secret followed by the code, so neither a leaked database nor audit params can crack a code, and no server key is needed. A code is useless without the cookie, so there's no same-IP check.
 9. The login cookie is set as the session cookie is (10 rule 8), named `login`, with path `/` (remote functions post to `/_app/remote/…`) and a max age of the code's lifetime.
 
 ### Requesting a Code

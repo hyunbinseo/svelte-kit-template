@@ -1,6 +1,6 @@
 # 06 Commands
 
-**Goal**: Every write runs in a command ([CQRS](https://martinfowler.com/bliki/CQRS.html)): a plain function, called alike by SvelteKit, CLI scripts, and tests, that runs one synchronous immediate transaction, guards the rows it depends on, and returns which guard failed.
+**Goal**: Every write runs in a command ([CQRS](https://martinfowler.com/bliki/CQRS.html)): a plain function that guards and writes in one transaction.
 
 ## Rules
 

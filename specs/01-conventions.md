@@ -1,6 +1,6 @@
 # 01 Conventions
 
-**Goal**: Lint enforces every convention it can, defined only in `eslint.config.js`; `AGENTS.md` holds style beyond lint.
+**Goal**: Lint enforces every convention it can, defined only in `eslint.config.js`; `AGENTS.md` holds the rest.
 
 ## Rules
 

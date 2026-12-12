@@ -1,6 +1,6 @@
 # 12 App Shell
 
-**Goal**: The root layout syncs the session across tabs and shows offline and new-version toasts; forms can opt into a shared style.
+**Goal**: The root layout syncs the session across tabs and shows offline and new-version toasts; controls share one look, and forms can opt into a shared layout.
 
 ## Rules
 
@@ -48,11 +48,15 @@
 
 ### Forms
 
-22. `StyledForm` takes a remote form's attributes and lays out its labels, text-like controls, and `aria-invalid` controls, with styles a control's utilities still override. `FieldIssues` renders a field's issues after its label. 11's forms use both.
+22. Every control takes the [`@tailwindcss/forms` demo](https://tailwindcss-forms.vercel.app/)'s Simple look, overriding only what the plugin styles: corners, border color, shadow, focus ring, and checked color.
+23. Invalid styling follows user interaction (`:user-invalid`) or the remote form (`aria-invalid`), not `:invalid`, which marks untouched required fields on load.
+24. Field layout (labels, gaps, full-width controls) is opt-in through a `fields` class, like Typography's [`prose`](https://github.com/tailwindlabs/tailwindcss-typography). 11's forms use it.
+25. The look and `fields` sit in `@layer base` and `@layer components`, so a utility on a control still overrides them.
+26. A field is a `<label>` holding its text and control, followed by its issues, one `<p>` each. `AGENTS.md` shows the markup.
 
 ### Tests
 
-23. E2E tests cover titles, the default robots tag and a page's override, the error page for 404, 401 (the login link's `returnTo`), and 5xx, `/clear-site-data`, both toasts (offline through the browser context; a new version by fulfilling `_app/version.json`), the home button for both states, the `(user)` header, and tabs following a session change (two pages in one browser context).
+27. E2E tests cover titles, the default robots tag and a page's override, the error page for 404, 401 (the login link's `returnTo`), and 5xx, `/clear-site-data`, both toasts (offline through the browser context; a new version by fulfilling `_app/version.json`), the home button for both states, the `(user)` header, and tabs following a session change (two pages in one browser context).
 
 ## Files
 
@@ -67,11 +71,9 @@
 - `src/routes/(user)/remote.ts`: `getCurrentUser`.
 - `src/routes/(user)/account/`: moved from `src/routes/account/`.
 - `src/routes/clear-site-data/+server.ts`
-- `src/routes/layout.css`: `page-*` utilities changed.
+- `src/routes/layout.css`: `page-*` utilities changed; the control look and `fields` added.
 - `src/lib/auth/channel.ts`: `sessionChannel`.
-- `src/lib/components/StyledForm.svelte`
-- `src/lib/components/FieldIssues.svelte`
-- `AGENTS.md`: the UI language list; the default-message rule names `src/hooks.ts`.
+- `AGENTS.md`: the UI language list; the default-message rule names `src/hooks.ts`; the markup `fields` styles.
 - `tests/app-shell.e2e.ts`
 
 ## Checks
@@ -85,6 +87,8 @@
 - [ ] Home is prerendered and switches its button for a session.
 - [ ] A remote function and a sample `+page.server.ts` `load` in `(user)` without their own guard leak to a request without a session; with their guard, they return a `401`.
 - [ ] A form's Valibot issue shows a Korean message holding no input value.
+- [ ] A control outside `fields` has the Simple look without the field layout; a utility on a control overrides both.
+- [ ] An empty required control isn't marked invalid on load, only after the user leaves it empty.
 - [ ] 03 rule 12's test passes with `src/hooks.ts`'s messages set, and fails when one echoes the input.
 - [ ] Under an open modal `<dialog>`, the page doesn't scroll or shift (by hand, at mobile and desktop widths).
 - [ ] The background doesn't rescale as mobile browser bars move (by hand).

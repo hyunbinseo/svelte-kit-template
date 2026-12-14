@@ -50,7 +50,7 @@
 27. Timestamps are `[verb]At`, `integer({ mode: 'timestamp_ms' })`, with no default, SQL or `$defaultFn`, so `Insert` requires non-null ones: commands pass the time they read (06 rule 15).
 28. Actors are `[verb]By`, a nullable foreign key to `user`; `null` means the system, or no user yet. So a user referenced as an actor can't be deleted (rule 25).
 29. Soft delete is a `[verb]At`/`[verb]By`/`[verb]Reason` group, enforced by a `CHECK`: a set `At` marks the row soft-deleted and requires `Reason`; `By` is its actor (rule 28). `Reason` and `By` stay null while `At` is.
-30. A soft-deleted row is never restored; restoring means inserting a new row, and updates to a group match only rows whose `At` is null (06 Commands). Raw SQL can still restore one (rule 35); accepted.
+30. A soft-deleted row is never restored; restoring means inserting a new row, and an update to a group targets only a row whose `At` is null, as a guard checks (06 rule 18). Raw SQL can still restore one (rule 35); accepted.
 31. Enums are `text({ enum })`, checked only by TypeScript and Valibot, not a `CHECK` (rule 33), since SQLite has no enum type and lists only grow, as stored rows may hold any value they ever had; accepted. Each list is one `as const` array, shared by the schema, Valibot, and UI labels.
 
 ### Constraints

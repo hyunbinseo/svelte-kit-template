@@ -45,7 +45,7 @@
 ### Tests
 
 21. `seedUser` and `seedUserSession` live in `src/db/server/app/testing.ts` ([09](./09-e2e-harness.md) rule 19). `seedUserSession` returns the cookie value with the row.
-22. Unit tests cover token parsing (canonical and each malformed form) and each command (06 rule 25).
+22. Unit tests cover token parsing (canonical and each malformed form) and each command (06 rule 24).
 23. E2E tests cover the cookie lifecycle on `/account`: kept, extended, and deleted for each failed case (rule 10), and logout.
 
 ## Files

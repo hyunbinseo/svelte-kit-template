@@ -12,7 +12,7 @@
 Each spec has:
 
 - **Goal**: one or two sentences.
-- **Rules**: one ordered list, one decision per item, numbered across subsections. Cited as "05 rule 3"; a spec links another only at its first mention. A why appears only where a rule looks arbitrary. A known limitation the spec leaves unhandled ends with "accepted".
+- **Rules**: one ordered list, one decision per item, numbered across subsections. Cited as "05 rule 3"; a spec links another only at its first mention. A why appears only where a rule looks arbitrary. A known limitation the spec leaves unhandled ends with "accepted". A subsection may open with an example its rules explain; it shows the rules, not code to add.
 - **Files** (when the spec adds modules): paths and their exports. Names match exactly; function bodies are free.
 - **Checks**: acceptance criteria, ticked when they hold. A check that needs a temporary change (a sample file, a broken config) tries each case separately, then reverts it. The global checks (Global Constraints) aren't repeated.
 

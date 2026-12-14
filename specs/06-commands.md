@@ -10,22 +10,30 @@
 2. A callback that returns a promise is a type error, since `node:sqlite` is sync and an async callback would commit at its first `await`. Casts and callbacks typed `any` or `unknown` get past it; accepted.
 3. A `tx` has no `transaction`, so no savepoints.
 4. `DrizzleDb` and `DrizzleTx` apply rules 1–3 to Drizzle's client and `tx` types, generic over the schema so every database's client shares them. `AppDb` and `AppTx` are them for the app schema (05 rule 10). `createAppDb` casts Drizzle's client to `AppDb`, unchecked at runtime; accepted.
-5. Database code uses Drizzle's sync API only: statements end in `.run()`, `.all()`, or `.get()`. Lint bans `await` under `src/db/` and in `cli/db/`'s `commands.ts` files. CLI scripts in `cli/db/` may await.
+5. Database code is sync, so any query or command can run in a transaction (rule 2): statements end in `.run()`, `.all()`, or `.get()`. Lint bans `await` under `src/db/` and in `cli/db/`'s `commands.ts` files; `DrizzleDb` can't, since every chained builder is awaitable. CLI scripts in `cli/db/` may await.
 
 ### Shape
 
-6. A command takes `db: AppDb` first, then one object, so keys can't be swapped by position: `closeUser(db, { closedBy, closedReason, userId })`.
+```ts
+closeUser(db: AppDb, input: {
+	userId: UserSelect['id'];
+	closedBy: UserSelect['closedBy'];
+	closedReason: NonNullable<UserSelect['closedReason']>;
+})
+```
+
+6. A command takes `db: AppDb` first, then one object, so keys can't be swapped by position.
 7. It calls `db.transaction` once and returns its result. Lint bans calling any `transaction` method outside command files and tests, matched by name, so an aliased client is caught. Bracket access and destructuring get past it; accepted. An unrelated `transaction` method (e.g. IndexedDB's) takes an inline disable.
-8. An ID key is named after its target (`userId`, never `id`), so a swapped ID shows at the call site. Other keys are column names.
-9. Each key's type is its column's `Select` type (`closedBy: UserSelect['closedBy']`), not `Insert`, whose nullable columns are optional, so a forgotten key would skip the column instead of writing `null`. A column that can't be `null` here uses `NonNullable<…>`; a narrower value uses its own type.
-10. Values the command derives (the clock, a cascade's actor and reason, foreign keys it reads) aren't keys.
-11. A command names one intent (`closeUser`, `grantRole`); a catch-all `updateUser` would mix several intents' guards.
-12. Commands import neither `$app/*` nor any database's `client.ts`, so `cli/` and tests can call them ([02](./02-cli-separation.md)). Lint enforces it in command files.
+8. Keys stay flat, not nested per table (`{ user: { id } }`), since a value written to several tables (rule 24) belongs to no one table.
+9. A key is its column's name, prefixed with its table's for `id` (`userId`) and for a name two tables share with different values (`organizationName`, `teamName`).
+10. Each key's type is its column's `Select` type, not `Insert`, whose nullable columns are optional, so a forgotten key would skip the column instead of writing `null`. A nullable column the command must set uses `NonNullable<…>`; a narrower value uses its own type.
+11. Values the command derives (the clock, a cascade's actor and reason, foreign keys it reads) aren't passed in.
+12. A command names one intent (`closeUser`, `grantRole`); a catch-all `updateUser` would mix several intents' guards.
+13. Commands import neither `$app/*` nor any database's `client.ts`, so `cli/` and tests can call them ([02](./02-cli-separation.md)). Lint enforces it in command files.
 
 ### Placement
 
-13. A command lives in a prefix folder's `commands.ts` (05 rule 3).
-14. A command called only by CLI scripts lives in `cli/db/[database]/[prefix]/commands.ts`, so SvelteKit can't import it, and moves to `src/db/` once SvelteKit needs it.
+14. A command lives in its prefix folder's `commands.ts` (05 rule 3): under `cli/db/` while only CLI scripts call it, so SvelteKit can't import it, and under `src/db/` once SvelteKit needs it.
 
 ### Time
 
@@ -34,11 +42,11 @@
 
 ### Guards
 
-17. A command checks every row it depends on inside its transaction (the target exists and is active, an actor is an active user or `null`, a state allows the change) and returns without writing when one fails.
-18. It returns `CommandResult<ErrorCode, Values>`: `{ ok: false, error }` naming the failed guard, or `{ ok: true, …values }`. Not a throw or a falsy return, so the caller picks the response (a form issue, a 404, a CLI message) without a second read, and a missed case can't become a 500. Values, which strict [CQS](https://martinfowler.com/bliki/CommandQuerySeparation.html) wouldn't return, save the caller a query (e.g. a created row's ID).
-19. The transaction callback's return type declares the union of codes, so callers see every code.
-20. A failed guard writes nothing. A command whose failure must still write (a recorded login attempt) states it in a comment, and its test checks that write.
-21. Authorization (is the actor an admin?) stays in the caller, since commands also serve the CLI, where the actor is `null`.
+17. Authorization (is the actor an admin?) stays in the caller, since commands also serve the CLI, where the actor is `null`.
+18. A command's guards check every row it depends on, inside its transaction: the target (exists and is active), the actor (an active user or `null`), and the state (allows the change). A failed guard returns its code (rule 19): closing a user who is already closed returns `{ ok: false, error: 'user_not_found' }`.
+19. A command declares its return type, `CommandResult<Values, ErrorCode>` in Rust's `Result<T, E>` order, since an inferred code widens to `string`: `{ ok: true, …values }`, or `{ ok: false, error }` naming the failed guard. Not a throw or a falsy return, so the caller picks the response (a form issue, a 404, a CLI message) without a second read, and a missed case can't become a 500.
+20. On success it may return values it already has, which strict [CQS](https://martinfowler.com/bliki/CommandQuerySeparation.html) wouldn't, so the caller needn't query for them. Each is named as a key (rule 9): `{ ok: true, userId }`, never `id` or a whole row. `Values` is such an object or `void` (`CommandResult<void, 'user_not_found'>`); the type rejects anything else, and an `ok` or `error` key.
+21. A failed guard writes nothing. A command whose failure must still write (a recorded login attempt) states it in a comment, and its test checks that write.
 
 ### Writes
 
@@ -71,4 +79,5 @@
 - [ ] `await` under `src/db/` or in a `cli/db/` `commands.ts` fails lint, and passes in a `cli/db/` script.
 - [ ] A `transaction` call outside a command file fails lint, on `db` and on an alias of it.
 - [ ] A sample command with a guard returns the guard's code, writes nothing, and its result narrows on `ok` in a caller.
+- [ ] `CommandResult` accepts `void` and an object of values, and rejects a primitive, an array, and an `ok` or `error` key.
 - [ ] A `$app/*` or `#db/app/client.ts` import in a command file fails lint.

@@ -34,7 +34,7 @@
 ### Logout
 
 16. `logout` is a remote form, since SvelteKit's CSRF check rejects a cross-site `POST` but not a `GET`. It revokes the session with `revokeUserSession` (`user_logged_out`, by its user), deletes the cookie, and redirects (`303`) home. Without a session, or when `revokeUserSession` returns a code, it still deletes the cookie and redirects.
-17. `revokeUserSession` fails with a code when the session isn't active, or the actor isn't a user or `null` ([06](./06-commands.md) rule 17).
+17. `revokeUserSession` fails with a code when the session isn't active, or the actor isn't a user or `null` ([06](./06-commands.md) rule 18).
 
 ### Purge
 

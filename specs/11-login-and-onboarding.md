@@ -32,7 +32,7 @@
 
 ### Verifying a Code
 
-15. `completeLogin` returns `login_not_found` without writing when the login isn't pending. Otherwise it records the attempt, then returns `code_mismatch` on a wrong code, the one guard failure that writes (06 rule 20). Hashes are compared as 10 rule 4 compares them.
+15. `completeLogin` returns `login_not_found` without writing when the login isn't pending. Otherwise it records the attempt, then returns `code_mismatch` on a wrong code, the one guard failure that writes (06 rule 21). Hashes are compared as 10 rule 4 compares them.
 16. On a match, it creates a new session, first creating the user if the contact has no active one, so an unverified email never becomes a user. It returns the session and whether the user is onboarded.
 17. On `code_mismatch`, the login cookie stays, for the attempts left. Every other outcome deletes it. `login_not_found` reads as an expired code.
 18. On success, the session cookie is set and the user is redirected (`303`) to `returnTo` or home, via `/onboarding` (carrying `returnTo`) if not onboarded.

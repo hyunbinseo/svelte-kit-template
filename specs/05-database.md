@@ -21,7 +21,7 @@
 ### Connections
 
 9. Every connection comes from `openConnection`: a 5-second busy timeout, so concurrent processes wait instead of failing, and WAL for file databases. Foreign keys stay on. Lint bans value imports from `node:sqlite` elsewhere; type imports stay allowed.
-10. Each database's client type is bound to its schema (e.g. `AppDb`), so it can't be passed to another database's code.
+10. Each database's client type is bound to its relations (`AppDb` to `appRelations`, rule 38), so it can't be passed to another database's code.
 11. The SvelteKit client closes its connection on `sveltekit:shutdown`, except in dev, which doesn't emit it and would add a listener per module reload.
 12. Query errors never hold bound values, in any field or message; SQL text stays. Drizzle omits them unless `paramsInErrors` is set ([drizzle-orm#5939](https://github.com/drizzle-team/drizzle-orm/issues/5939)). A test on a db from `createAppDb` fails when a prepare or run error's fully inspected output holds a bound value.
 
@@ -50,7 +50,7 @@
 27. Timestamps are `[verb]At`, `integer({ mode: 'timestamp_ms' })`, with no default, SQL or `$defaultFn`, so `Insert` requires non-null ones: commands pass the time they read (06 rule 15).
 28. Actors are `[verb]By`, a nullable foreign key to `user`; `null` means the system, or no user yet. So a user referenced as an actor can't be deleted (rule 25).
 29. Soft delete is a `[verb]At`/`[verb]By`/`[verb]Reason` group, enforced by a `CHECK`: a set `At` marks the row soft-deleted and requires `Reason`; `By` is its actor (rule 28). `Reason` and `By` stay null while `At` is.
-30. A soft-deleted row is never restored; restoring means inserting a new row, and an update to a group targets only a row whose `At` is null, as a guard checks (06 rule 18). Raw SQL can still restore one (rule 35); accepted.
+30. A soft-deleted row is never restored; restoring means inserting a new row, and an update to a group targets only a row whose `At` is null, as a guard checks (06 rule 20). Raw SQL can still restore one (rule 35); accepted.
 31. Enums are `text({ enum })`, checked only by TypeScript and Valibot, not a `CHECK` (rule 33), since SQLite has no enum type and lists only grow, as stored rows may hold any value they ever had; accepted. Each list is one `as const` array, shared by the schema, Valibot, and UI labels.
 
 ### Constraints
@@ -65,10 +65,15 @@
 36. A user who leaves keeps their `user` row, closed (rule 29), and rows referencing it stay; closing erases their personal data, so the rest no longer identifies them. A project needing more may add a command that deletes a user's rows, children first, then the user; it fails while another row references them as an actor.
 37. Personal data lives only where closing can erase it: nullable columns on `user` (e.g. `contact`), set to null, or tables keyed to the user (e.g. `user_profile`), whose rows are deleted. Free text a user writes into other tables isn't erased; accepted.
 
+### Relations
+
+38. `appRelations` declares every table and its relations, and `createAppDb` passes it to Drizzle, so `db.query` reads related rows in one statement. Later specs add theirs.
+39. A relation with a predefined `where` names the state it narrows to: `activeAuthor` is `null` for a closed user, while `author` returns one in any state. The `where` is static, so the query filters expiry itself.
+
 ### Tests
 
-38. `createTestAppDb` opens an in-memory db and applies every `drizzle/app/` migration, as production does. It's disposable with `using`.
-39. Each `schema.ts` has a test next to it, with a `describe` per table, covering each of its constraints.
+40. `createTestAppDb` opens an in-memory db and applies every `drizzle/app/` migration, as production does. It's disposable with `using`.
+41. Each `schema.ts` has a test next to it, with a `describe` per table, covering each of its constraints.
 
 ## Files
 
@@ -78,6 +83,7 @@
 - `src/db/server/shared/database.ts`: `DatabaseName`, `prepareDatabasePath`.
 - `src/db/server/shared/connection.ts`: `openConnection`.
 - `src/db/server/app/user/schema.ts`: `userTable`, `UserInsert`, `UserSelect`.
+- `src/db/server/app/relations.ts`: `appRelations`.
 - `src/db/server/app/drizzle.ts`: `AppDb`, `createAppDb`.
 - `src/db/server/app/client.ts`: `db`.
 - `src/db/server/app/testing.ts`: `createTestAppDb`.
@@ -101,6 +107,7 @@
 - [ ] A `node:sqlite` value import outside `connection.ts` fails lint; a type import passes.
 - [ ] The rule 12 test fails with `paramsInErrors` set in `createAppDb`.
 - [ ] Deleting a `user` that another row references fails (with a sample child table).
+- [ ] `db.query.user` reads a `user`, and a sample relation with a predefined `where` returns `null` for a row it excludes.
 - [ ] A new `CHECK` without a regenerated migration fails its schema test.
 - [ ] `vpr db:generate` on an unchanged schema generates nothing.
 - [ ] With `deploy/app.service`, the server opens its database under the service's state directory.

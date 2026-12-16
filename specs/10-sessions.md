@@ -24,7 +24,7 @@
 
 ### Requests
 
-10. Without a cookie, `handle` reads nothing, so prerendering touches no database. Otherwise it reads the active session (unrevoked and unexpired at `now`) by ID with one query and compares the hash. On a match, it sets `locals.session` to `{ userId, userSessionId }`. Otherwise (malformed, unknown, wrong secret, expired, revoked), it deletes the cookie and leaves `locals.session` unset.
+10. Without a cookie, `handle` reads nothing, so prerendering touches no database. Otherwise it reads the active session (unrevoked and unexpired at `now`) by ID with one query and compares the hash. On a match, it sets `locals.session` to `{ userId, userSessionId }`, casting `userId` to `SessionUserId` ([06](./06-commands.md) rule 18), which nothing else outside tests does. Otherwise (malformed, unknown, wrong secret, expired, revoked), it deletes the cookie and leaves `locals.session` unset.
 11. Nothing about a session is cached across requests, so revocation and expiry apply to the next request.
 12. Sessions last 30 days and slide: once less than half is left, `extendUserSession` resets `expiresAt` to `now` plus the lifetime, and the cookie is set again, so a session writes at most once per half lifetime. If `extendUserSession` returns a code (the session ended meanwhile), the request has no session, as in rule 10. There's no absolute lifetime; accepted, since logout and closing revoke. The lifetime lives in `src/lib/auth/config.ts`, importable by client code.
 13. The audit context's `userId` (08 rule 16) is `locals.session?.userId`, set before the extension, so the extension's entry names its user.
@@ -34,7 +34,7 @@
 ### Logout
 
 16. `logout` is a remote form, since SvelteKit's CSRF check rejects a cross-site `POST` but not a `GET`. It revokes the session with `revokeUserSession` (`user_logged_out`, by its user), deletes the cookie, and redirects (`303`) home. Without a session, or when `revokeUserSession` returns a code, it still deletes the cookie and redirects.
-17. `revokeUserSession` fails with a code when the session isn't active, or the actor isn't a user or `null` ([06](./06-commands.md) rule 18).
+17. `revokeUserSession` fails with a code when the session isn't active, or the actor isn't a user or `null` (06 rule 20).
 
 ### Purge
 
@@ -45,12 +45,13 @@
 ### Tests
 
 21. `seedUser` and `seedUserSession` live in `src/db/server/app/testing.ts` ([09](./09-e2e-harness.md) rule 19). `seedUserSession` returns the cookie value with the row.
-22. Unit tests cover token parsing (canonical and each malformed form) and each command (06 rule 24).
+22. Unit tests cover token parsing (canonical and each malformed form) and each command (06 rule 27).
 23. E2E tests cover the cookie lifecycle on `/account`: kept, extended, and deleted for each failed case (rule 10), and logout.
 
 ## Files
 
 - `src/db/server/app/user/schema.ts`: `userSessionTable`, `UserSessionInsert`, `UserSessionSelect` added.
+- `src/db/server/app/relations.ts`: `userSessionTable` added.
 - `src/db/server/app/user/queries.ts`: `findActiveUserSession`.
 - `src/db/server/app/user/commands.ts`: `extendUserSession`, `revokeUserSession`.
 - `src/db/server/app/testing.ts`: `seedUser`, `seedUserSession` added.

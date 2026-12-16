@@ -9,13 +9,13 @@
 1. `db.transaction` requires `behavior: 'immediate'`, and its `tx` can write. Not `deferred`: reading then writing can fail with `SQLITE_BUSY_SNAPSHOT`, which the busy timeout ([05](./05-database.md) rule 9) doesn't retry. 07 Queries adds a read-only `deferred`.
 2. A callback that returns a promise is a type error, since `node:sqlite` is sync and an async callback would commit at its first `await`. Casts and callbacks typed `any` or `unknown` get past it; accepted.
 3. A `tx` has no `transaction`, so no savepoints.
-4. `DrizzleDb` and `DrizzleTx` apply rules 1–3 to Drizzle's client and `tx` types, generic over the schema so every database's client shares them. `AppDb` and `AppTx` are them for the app schema (05 rule 10). `createAppDb` casts Drizzle's client to `AppDb`, unchecked at runtime; accepted.
-5. Database code is sync, so any query or command can run in a transaction (rule 2): statements end in `.run()`, `.all()`, or `.get()`. Lint bans `await` under `src/db/` and in `cli/db/`'s `commands.ts` files; `DrizzleDb` can't, since every chained builder is awaitable. CLI scripts in `cli/db/` may await.
+4. `DrizzleDb` and `DrizzleTx` apply rules 1–3 to Drizzle's client and `tx` types, generic over the relations so every database's client shares them. `AppDb` and `AppTx` are them for `appRelations` (05 rule 10). `createAppDb` casts Drizzle's client to `AppDb`, unchecked at runtime; accepted.
+5. Database code is sync, so any query or command can run in a transaction (rule 2): statements end in `.run()`, `.all()`, `.get()`, or a relational query's `.sync()`. Lint bans `await` under `src/db/` and in `cli/db/`'s `commands.ts` files; `DrizzleDb` can't, since every chained builder is awaitable. CLI scripts in `cli/db/` may await.
 
 ### Shape
 
 ```ts
-closeUser(db: AppDb, input: {
+closeAnyAccount(db: AppDb, input: {
 	userId: UserSelect['id'];
 	closedBy: UserSelect['closedBy'];
 	closedReason: NonNullable<UserSelect['closedReason']>;
@@ -24,11 +24,11 @@ closeUser(db: AppDb, input: {
 
 6. A command takes `db: AppDb` first, then one object, so keys can't be swapped by position.
 7. It calls `db.transaction` once and returns its result. Lint bans calling any `transaction` method outside command files and tests, matched by name, so an aliased client is caught. Bracket access and destructuring get past it; accepted. An unrelated `transaction` method (e.g. IndexedDB's) takes an inline disable.
-8. Keys stay flat, not nested per table (`{ user: { id } }`), since a value written to several tables (rule 23) belongs to no one table.
+8. Keys stay flat, not nested per table (`{ user: { id } }`), since a value written to several tables (rule 26) belongs to no one table.
 9. A key is its column's name, prefixed with its table's for `id` (`userId`) and for a name two tables share with different values (`organizationName`, `teamName`).
 10. Each key's type is its column's `Select` type, not `Insert`, whose nullable columns are optional, so a forgotten key would skip the column instead of writing `null`. A nullable column the command must set uses `NonNullable<…>`; a narrower value uses its own type.
 11. Values the command derives (the clock, a cascade's actor and reason, foreign keys it reads) aren't passed in.
-12. A command names one intent (`closeUser`, `grantRole`); a catch-all `updateUser` would mix several intents' guards.
+12. A command names one intent (`closeOwnAccount`, `grantRole`); a catch-all `updateUser` would mix several intents' guards.
 13. Commands import neither `$app/*` nor any database's `client.ts`, so `cli/` and tests can call them ([02](./02-cli-separation.md)). Lint enforces it in command files.
 
 ### Placement
@@ -42,34 +42,70 @@ closeUser(db: AppDb, input: {
 
 ### Guards
 
-17. Authorization (is the actor an admin?) stays in the caller, since commands also serve the CLI, where the actor is `null`.
-18. A command's guards check every row it depends on, inside its transaction: the target (exists and is active), the actor (an active user or `null`), and the state (allows the change). A failed guard returns its code (rule 19): closing a user who is already closed returns `{ ok: false, error: 'user_not_found' }`.
-19. A command declares its return type, `CommandResult<Values, ErrorCode>` in Rust's `Result<T, E>` order, since an inferred code widens to `string`: `{ ok: true, …values }`, or `{ ok: false, error }` naming the failed guard. Not a throw or a falsy return, so the caller picks the response (a form issue, a 404, a CLI message) without a second read, and a missed case can't become a 500.
-20. On success it may return values it already has, which strict [CQS](https://martinfowler.com/bliki/CommandQuerySeparation.html) wouldn't, so the caller needn't query for them. Each is named as a key (rule 9): `{ ok: true, userId }`, never `id` or a whole row. `Values` is such an object or `void` (`CommandResult<void, 'user_not_found'>`); the type rejects anything else, and an `ok` or `error` key.
-21. A failed guard writes nothing. A command whose failure must still write (a recorded login attempt) states it in a comment, and its test checks that write.
+The command checks row access:
+
+- `deleteCommentAsAuthor`: `actorId` (the comment's author)
+- `deleteCommentAsPostAuthor`: `actorId` (the post's author)
+- `archiveProjectAsTeamOwner`: `actorId` (the team's owner)
+
+The caller checks the role:
+
+- `deleteAnyComment`: `deletedBy` (recorded only)
+- `publishNotice`: `publishedBy` (recorded only)
+
+`deleteCommentAsAuthor` guards with:
+
+```ts
+const comment = tx.query.comment
+	.findFirst({
+		columns: { lockedAt: true },
+		where: { id: commentId, authorId: actorId, deletedAt: { isNull: true } },
+		with: { activeAuthor: { columns: { id: true } } },
+	})
+	.sync();
+
+if (!comment) return { ok: false, error: 'comment_not_found' };
+// The author is the actor, matched above.
+if (!comment.activeAuthor) return { ok: false, error: 'actor_not_found' };
+if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
+```
+
+17. Role checks (is the actor an admin?) stay in the caller, since commands also serve the CLI, where the actor is `null`. A caller that forgets one isn't caught; accepted. A role held within the row's team or organization is row access (rule 18), not a role check.
+18. Row access (is this comment the actor's?) is a guard when the row's ID comes from user input (a form, a URL), so a caller can't forget it, except in an `Any` command (rule 19). The actor is then passed as `actorId`, not a column's name (rule 9): `authorId` would claim what the guard checks, and `deletedBy` is only recorded. An `actorId` is always a `SessionUserId`, a branded `user.id` that only a checked session yields ([10](./10-sessions.md) rule 10), so an ID from input is a type error. A cast gets past it; accepted.
+19. A command's name says whose rows it takes when that isn't obvious:
+    - `As` plus the actor's relationship to the row: a column's (`authorId` → `AsAuthor`), or a role the command checks (`AsTeamOwner`). Not a role only the caller checks (`AsAdmin`), or a participle, which reads as the row's state (`closeAssignedTicket`).
+    - `Own` where only one relationship is possible (`closeOwnAccount`).
+    - `Any` when it takes a user's row by an ID from user input without rule 18's guard (`deleteAnyComment`).
+    - Relationships with the same guards and writes share one command, named for what they have in common (`deleteCommentAsParticipant`); otherwise each gets its own.
+20. A command's guards check every row it depends on, inside its transaction: the target (exists and is active), the actor (an active user or `null`), and the state (allows the change). An actor related to the target is checked in the target's query (`activeAuthor`, 05 rule 39), any other in its own.
+21. A missing, inactive, or inaccessible (rule 18) target returns one code, `[table]_not_found`, before any other guard's, so only someone who may see a row learns that it exists, or its state. Each later guard returns its own code.
+22. A command declares its return type, `CommandResult<Values, ErrorCode>` in Rust's `Result<T, E>` order, since an inferred code widens to `string`: `{ ok: true, …values }`, or `{ ok: false, error }` naming the failed guard. Not a throw or a falsy return, so the caller picks the response (a form issue, a 404, a CLI message) without a second read, and a missed case can't become a 500.
+23. On success it may return values it already has, which strict [CQS](https://martinfowler.com/bliki/CommandQuerySeparation.html) wouldn't, so the caller needn't query for them. Each is named as a key (rule 9): `{ ok: true, userId }`, never `id` or a whole row. `Values` is such an object or `void` (`CommandResult<void, 'user_not_found'>`); the type rejects anything else, and an `ok` or `error` key.
+24. A failed guard writes nothing. A command whose failure must still write (a recorded login attempt) states it in a comment, and its test checks that write.
 
 ### Writes
 
-22. A delete across tables deletes children first (05 rule 25).
-23. A cascade (closing a user revokes their roles) runs in the same transaction as the write that triggers it, with that write's clock and actor.
+25. A delete across tables deletes children first (05 rule 25).
+26. A cascade (closing a user revokes their roles) runs in the same transaction as the write that triggers it, with that write's clock and actor.
 
 ### Tests
 
-24. Each command has tests next to it, on `createTestAppDb` (05 rule 38), covering success and each guard's code, with no row changed on a failed guard.
-25. Tests seed inactive rows (soft-deleted, expired) beside active ones, and check that the command leaves them alone.
+27. Each command has tests next to it, on `createTestAppDb` (05 rule 40), covering success and each guard's code, with no row changed on a failed guard.
+28. Tests seed inactive rows (soft-deleted, expired) beside active ones, plus inaccessible ones where row access is a guard (rule 18), and check that the command leaves them alone.
 
 ### Concurrency
 
-26. Commands are serializable: no other write lands between a guard's read and the writes that depend on it. On `node:sqlite`, rules 1 and 2 provide this.
-27. Side effects (network, file, queue) run in the caller after `ok`, not in the transaction callback, since a rollback can't undo them and another driver's retry would repeat them. Not checked; accepted.
-28. A rule the database enforces (a unique index or `CHECK`, 05 rules 32–33) still gets a guard: the guard returns a code, and the constraint catches what the guard misses.
-29. Switching the driver or database means reviewing every related spec.
+29. Commands are serializable: no other write lands between a guard's read and the writes that depend on it. On `node:sqlite`, rules 1 and 2 provide this.
+30. Side effects (network, file, queue) run in the caller after `ok`, not in the transaction callback, since a rollback can't undo them and another driver's retry would repeat them. Not checked; accepted.
+31. A rule the database enforces (a unique index or `CHECK`, 05 rules 32–33) still gets a guard: the guard returns a code, and the constraint catches what the guard misses.
+32. Switching the driver or database means reviewing every related spec.
 
 ## Files
 
 - `src/db/server/shared/drizzle.ts`: `DrizzleDb`, `DrizzleTx`.
 - `src/db/server/shared/command.ts`: `CommandResult`.
 - `src/db/server/app/drizzle.ts`: `AppDb` and `createAppDb` changed, `AppTx` added.
+- `src/db/server/app/user/schema.ts`: `SessionUserId` added.
 
 ## Checks
 
@@ -78,5 +114,6 @@ closeUser(db: AppDb, input: {
 - [ ] `await` under `src/db/` or in a `cli/db/` `commands.ts` fails lint, and passes in a `cli/db/` script.
 - [ ] A `transaction` call outside a command file fails lint, on `db` and on an alias of it.
 - [ ] A sample command with a guard returns the guard's code, writes nothing, and its result narrows on `ok` in a caller.
+- [ ] A sample `As` command returns the same code for a missing, a soft-deleted, and another user's row, and a `string` as its `actorId` fails `vpr check`.
 - [ ] `CommandResult` accepts `void` and an object of values, and rejects a primitive, an array, and an `ok` or `error` key.
 - [ ] A `$app/*` or `#db/app/client.ts` import in a command file fails lint.

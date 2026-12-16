@@ -6,7 +6,7 @@
 
 ### Scope
 
-1. `audit` is a second database ([05](./05-database.md) rule 2), laid out, migrated, and checked on open as `app` is (05 rules 1 and 3–20). Named `audit`, since "access log" usually means web server logs.
+1. `audit` is a second database ([05](./05-database.md) rule 2), laid out, migrated, and checked on open as `app` is (05 rules 1, 3–20, and 38). `createAuditDb` passes `auditRelations`, since without any, the app's `db` would pass as an `AuditDb` (05 rule 10). Named `audit`, since "access log" usually means web server logs.
 2. Entries are stored in every mode but `development`, so e2e runs exercise logging. In `development`, the logger still runs and reads the context, so a statement that fails for lack of one (rule 16) fails in dev too, but no audit database is opened: `cli/db/migrate.ts`, `cli/db/purge.ts`, the open check, and `db:studio` skip it. Nothing is wrapped while `building` (05 rule 8) or in `createTestAppDb`.
 3. Audit entries are a legal record, not a log, so the global PII rule doesn't cover them: they hold bound params and the client IP unmasked, since 접속기록 must show whose data a statement touched (`WHERE user_id = ?`). They stay in the local audit database and are read only for their audit purpose, never by app queries. Secrets are hashed before binding (10 Sessions).
 
@@ -56,6 +56,7 @@
 ## Files
 
 - `src/db/server/shared/database.ts`: `DatabaseName` changed, `isAuditEnabled` added.
+- `src/db/server/audit/relations.ts`: `auditRelations`.
 - `src/db/server/audit/drizzle.ts`: `AuditDb`, `AuditTx`, `createAuditDb`.
 - `src/db/server/audit/entry/schema.ts`: `entrySqlTable`, `EntrySqlInsert`, `EntrySqlSelect`, `entryTable`, `EntryInsert`, `EntrySelect`.
 - `src/db/server/audit/entry/commands.ts`: `createEntry`, `markEntryFailed`.
@@ -82,7 +83,7 @@
 - [ ] In mode `development`, `vpr db:migrate:development` and `vpr dev` create no `audit.db`, and a write outside a request still throws. `vpr build` and `cli/db/purge.ts` create none either.
 - [ ] A failing statement's entry has `hasFailed` set.
 - [ ] The 05 rule 12 test fails with `paramsInErrors` set in `createAuditDb`.
-- [ ] Passing the audit db to an app command fails `vpr check` (05 rule 10).
+- [ ] Passing the audit db to an app command, or the app db to an audit command, fails `vpr check` (05 rule 10).
 - [ ] While logging fails, a write doesn't run and throws, and a rollback still runs and reports.
 - [ ] When logging a `commit` fails, the transaction rolls back.
 - [ ] A `begin` on `auditedDb` inside a transaction on `db` throws, and the outer transaction rolls back.

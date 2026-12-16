@@ -27,7 +27,7 @@ closeAnyAccount(db: AppDb, input: {
 8. Keys stay flat, not nested per table (`{ user: { id } }`), since a value written to several tables (rule 26) belongs to no one table.
 9. A key is its column's name, prefixed with its table's for `id` (`userId`) and for a name two tables share with different values (`organizationName`, `teamName`).
 10. Each key's type is its column's `Select` type, not `Insert`, whose nullable columns are optional, so a forgotten key would skip the column instead of writing `null`. A nullable column the command must set uses `NonNullable<…>`; a narrower value uses its own type.
-11. Values the command derives (the clock, a cascade's actor and reason, foreign keys it reads) aren't passed in.
+11. Values the command derives (the clock, `deletedBy` from a checked `actorId`, a cascade's actor and reason, foreign keys it reads) aren't passed in.
 12. A command names one intent (`closeOwnAccount`, `grantRole`); a catch-all `updateUser` would mix several intents' guards.
 13. Commands import neither `$app/*` nor any database's `client.ts`, so `cli/` and tests can call them ([02](./02-cli-separation.md)). Lint enforces it in command files.
 
@@ -42,36 +42,47 @@ closeAnyAccount(db: AppDb, input: {
 
 ### Guards
 
-The command checks row access:
+The command checks that `actorId` is:
 
-- `deleteCommentAsAuthor`: `actorId` (the comment's author)
-- `deleteCommentAsPostAuthor`: `actorId` (the post's author)
-- `archiveProjectAsTeamOwner`: `actorId` (the team's owner)
+- `deleteCommentAsAuthor`: the comment's author
+- `deleteCommentAsPostAuthor`: the post's author
+- `archiveProjectAsTeamOwner`: an owner of the project's team
 
-The caller checks the role:
+The caller checks the role, and the command only records the actor:
 
-- `deleteAnyComment`: `deletedBy` (recorded only)
-- `publishNotice`: `publishedBy` (recorded only)
+- `deleteAnyComment`: `deletedBy`
+- `publishNotice`: `publishedBy`
 
-`deleteCommentAsAuthor` guards with:
+A remote function calls `deleteCommentAsAuthor` with the session's user:
+
+```ts
+deleteCommentAsAuthor(db, {
+	commentId, // from the form
+	actorId: session.userId,
+	deletedReason: 'user_requested',
+});
+```
+
+It guards with:
 
 ```ts
 const comment = tx.query.comment
 	.findFirst({
-		columns: { lockedAt: true },
-		where: { id: commentId, authorId: actorId, deletedAt: { isNull: true } },
+		columns: { authorId: true, lockedAt: true },
+		where: { id: commentId, deletedAt: { isNull: true } },
 		with: { activeAuthor: { columns: { id: true } } },
 	})
 	.sync();
 
 if (!comment) return { ok: false, error: 'comment_not_found' };
-// The author is the actor, matched above.
+// Same code as a missing one (rule 21).
+if (comment.authorId !== actorId) return { ok: false, error: 'comment_not_found' };
 if (!comment.activeAuthor) return { ok: false, error: 'actor_not_found' };
 if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
 ```
 
 17. Role checks (is the actor an admin?) stay in the caller, since commands also serve the CLI, where the actor is `null`. A caller that forgets one isn't caught; accepted. A role held within the row's team or organization is row access (rule 18), not a role check.
-18. Row access (is this comment the actor's?) is a guard when the row's ID comes from user input (a form, a URL), so a caller can't forget it, except in an `Any` command (rule 19). The actor is then passed as `actorId`, not a column's name (rule 9): `authorId` would claim what the guard checks, and `deletedBy` is only recorded. An `actorId` is always a `SessionUserId`, a branded `user.id` that only a checked session yields ([10](./10-sessions.md) rule 10), so an ID from input is a type error. A cast gets past it; accepted.
+18. Row access (is this comment the actor's?) is a guard when the row's ID comes from user input (a form, a URL), so a caller can't forget it, except in an `Any` command (rule 19). The actor is then passed as `actorId`, not a column's name (rule 9): `authorId` would claim what the guard checks, and `deletedBy` is only recorded. The guard compares it with the row's column, read in the transaction; a membership (`AsTeamOwner`) is looked up instead. An `actorId` is always a `SessionUserId`, a branded `user.id` that only a checked session yields ([10](./10-sessions.md) rule 10), so an ID from input is a type error. A cast gets past it; accepted.
 19. A command's name says whose rows it takes when that isn't obvious:
     - `As` plus the actor's relationship to the row: a column's (`authorId` → `AsAuthor`), or a role the command checks (`AsTeamOwner`). Not a role only the caller checks (`AsAdmin`), or a participle, which reads as the row's state (`closeAssignedTicket`).
     - `Own` where only one relationship is possible (`closeOwnAccount`).
@@ -91,7 +102,7 @@ if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
 ### Tests
 
 27. Each command has tests next to it, on `createTestAppDb` (05 rule 40), covering success and each guard's code, with no row changed on a failed guard.
-28. Tests seed inactive rows (soft-deleted, expired) beside active ones, plus inaccessible ones where row access is a guard (rule 18), and check that the command leaves them alone.
+28. Tests seed inactive rows (soft-deleted, expired) beside active ones, plus inaccessible ones where row access is a guard (rule 18), one of them related to the actor in another way (for `AsPostAuthor`, the actor's comment on someone else's post), and check that the command leaves them alone.
 
 ### Concurrency
 

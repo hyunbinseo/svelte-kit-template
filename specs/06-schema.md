@@ -8,7 +8,7 @@
 
 1. Tables are `snakeCase.table`.
 2. A table whose ID reaches clients (URLs, forms, cookies) has a UUIDv7 primary key, `text`, defaulting to `node:crypto`'s `randomUUIDv7`, so IDs reveal no row counts and can't be guessed in sequence. They reveal creation time; accepted.
-3. Other tables use `integer().primaryKey({ autoIncrement: true })`.
+3. Other tables use `integer().primaryKey({ autoIncrement: true })`, except a one-to-one table, keyed by its parent's ID (`user_profile.userId`).
 4. Either key never reuses a deleted ID, since audit entries that outlive a purged row would point at a new one.
 5. Columns stay in table order: schema files opt out of lint's sorted keys.
 6. Foreign keys don't cascade or set null, since a cascade deletes from tables no logged statement names ([09 Audit Logging](./09-audit-logging.md)). So deleting a still-referenced row fails.
@@ -43,6 +43,9 @@
 
 ## Checks
 
+- [ ] After a sample table's latest row is deleted, the next insert gets a new ID.
 - [ ] Deleting a `user` that another row references fails (with a sample child table).
+- [ ] A sample soft-delete group rejects a set `At` without `Reason`, and a `Reason` or `By` without `At`.
+- [ ] A sample "one active row" index rejects a second active row, and allows one once the first is soft-deleted.
 - [ ] A sample relation with a predefined `where` returns `null` for a row it excludes.
 - [ ] A new `CHECK` without a regenerated migration fails its schema test.

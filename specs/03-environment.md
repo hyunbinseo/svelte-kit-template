@@ -23,7 +23,7 @@
 ### Redaction
 
 11. `parseRedacted` parses like Valibot's `parse`, but its thrown `ValiError` holds no input value, in any field or message, since Valibot's errors hold the input even with custom messages ([open-circle/valibot#1440](https://github.com/open-circle/valibot/issues/1440)). Path keys stay, for `flatten`.
-12. Lint bans importing Valibot's throwing APIs (`assert`, `parse`, `parser`, their async variants, and the `args` and `returns` actions), pointing to `parseRedacted`; the namespace import ban ([01](./01-conventions.md)'s checks) covers `v.parse`. `safeParse` stays allowed, since it returns its issues.
+12. Lint bans importing Valibot's throwing APIs (`assert`, `parse`, `parser`, their async variants, and the `args` and `returns` actions), pointing to `parseRedacted`; the namespace import ban ([01](./01-conventions.md) rule 6) covers `v.parse`. `safeParse` stays allowed, since it returns its issues.
 13. A test fails `parseRedacted` if any input value appears in the fully inspected error (`node:util`'s `inspect` at unlimited depth), for object, pipe, and union schemas, and for a message set with `setSpecificMessage`.
 
 ### Schemas

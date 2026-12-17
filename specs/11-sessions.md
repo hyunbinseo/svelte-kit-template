@@ -37,7 +37,7 @@
 
 ### Purge
 
-17. `purgeUserSessions`, a CLI-only command (07 rule 13), deletes sessions more than 4 days past their expiry or revocation and returns the count, so with a daily run none outlives 5 days: 개인정보 is destroyed 지체 없이 once its purpose ends ([개인정보 보호법](https://www.law.go.kr/법령/개인정보보호법) 제21조 ①), which [표준 개인정보 보호지침](https://www.law.go.kr/행정규칙/표준개인정보보호지침) 제10조 ① reads as within 5 days.
+17. `purgeUserSessions`, a CLI-only command (07 rule 13), deletes sessions more than 4 days past their expiry or revocation and returns `purgedCount`, so with a daily run none outlives 5 days: 개인정보 is destroyed 지체 없이 once its purpose ends ([개인정보 보호법](https://www.law.go.kr/법령/개인정보보호법) 제21조 ①), which [표준 개인정보 보호지침](https://www.law.go.kr/행정규칙/표준개인정보보호지침) 제10조 ① reads as within 5 days.
 18. `cli/db/purge.ts` (09 rule 27) runs it and prints its count.
 19. It runs daily through 09 rule 29's sample units.
 

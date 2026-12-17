@@ -44,7 +44,7 @@ closeAnyAccount(db: AppDb, input: {
 The command checks that `actorId` is:
 
 - `deleteCommentAsAuthor`: the comment's author
-- `deleteCommentAsPostAuthor`: the post's author
+- `deleteCommentAsPostAuthor`: the post's author, even on a locked comment
 - `archiveProjectAsTeamOwner`: an owner of the project's team
 
 The caller checks the role, and the command records the actor without comparing it with the row:

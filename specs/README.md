@@ -12,7 +12,7 @@
 Each spec has:
 
 - **Goal**: one or two sentences.
-- **Rules**: one ordered list, one decision per item, numbered across subsections. Cited as "05 rule 3"; a spec links another only at its first mention. A why appears only where a rule looks arbitrary. A known limitation the spec leaves unhandled ends with "accepted". A subsection may open with an example its rules explain; it shows the rules, not code to add.
+- **Rules**: one ordered list, one decision per item, numbered across subsections. Cited as "05 rule 3"; a spec links another only at its first mention. A why appears only where a rule looks arbitrary. A known limitation the spec leaves unhandled ends with "accepted". A rule uses a term only after the rule that defines it, or cites that rule. Sample deploy files sit in a `Deployment` subsection. A subsection may open with an example its rules explain; it shows the rules, not code to add.
 - **Files** (when the spec adds modules): paths and their exports. Names match exactly; function bodies are free.
 - **Checks**: acceptance criteria, ticked when they hold. A check that needs a temporary change (a sample file, a broken config) tries each case separately, then reverts it. The global checks (Global Constraints) aren't repeated.
 
@@ -20,7 +20,7 @@ Specs say what must hold, not how. Config values and option names live in the co
 
 ## Process
 
-1. Specs are reviewed and frozen before implementation starts. Implement them in order. A spec builds on earlier ones: it may extend their files, but never changes their rules.
+1. Specs are reviewed and frozen before implementation starts. Implement them in order. A spec builds on earlier ones: it may extend their files, but never changes their rules. It may cite a later spec's convention that its own files already follow (05's `user` table).
 2. Check upstream docs (Svelte MCP, library docs) for current APIs.
 3. Implement until every check holds, then tick the boxes.
 4. Commit as `feat: <spec title>` (or `chore`/`refactor` as fitting), one spec per commit. The user reviews each commit before the next spec starts.

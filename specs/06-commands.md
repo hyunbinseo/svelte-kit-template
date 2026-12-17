@@ -17,7 +17,7 @@
 ```ts
 closeAnyAccount(db: AppDb, input: {
 	userId: UserSelect['id'];
-	closedBy: UserSelect['closedBy'];
+	closedBy: SessionUserId | null;
 	closedReason: NonNullable<UserSelect['closedReason']>;
 })
 ```
@@ -74,23 +74,21 @@ const comment = tx.query.comment
 	})
 	.sync();
 
-if (!comment) return { ok: false, error: 'comment_not_found' };
-// Same code as a missing one (rule 21).
-if (comment.authorId !== actorId) return { ok: false, error: 'comment_not_found' };
+if (!comment || comment.authorId !== actorId) return { ok: false, error: 'comment_not_found' };
 if (!comment.activeAuthor) return { ok: false, error: 'actor_not_found' };
 if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
 ```
 
 17. Role checks (is the actor an admin?) stay in the caller, since commands also serve the CLI, where the actor is `null`. A caller that forgets one isn't caught; accepted. A role held within the row's team or organization is row access (rule 18), not a role check.
-18. Row access (is this comment the actor's?) is a guard when the row's ID comes from user input (a form, a URL), so a caller can't forget it, except in an `Any` command (rule 19). The actor is then passed as `actorId`, not a column's name (rule 9): `authorId` would claim what the guard checks, and `deletedBy` is only recorded. The guard compares it with the row's column, read in the transaction; a membership (`AsTeamOwner`) is looked up instead. An `actorId` is always a `SessionUserId`, a branded `user.id` that only a checked session yields ([10](./10-sessions.md) rule 10), so an ID from input is a type error. A cast gets past it; accepted.
+18. Row access (is this comment the actor's?) is a guard when the row's ID comes from user input (a form, a URL), so a caller can't forget it, except in an `Any` command (rule 19). The actor is then passed as `actorId`, not a column's name (rule 9): `authorId` would claim what the guard checks, and `deletedBy` is only recorded. The guard compares it with the row's column, read in the transaction; a membership (`AsTeamOwner`) is looked up instead. An `actorId` is always a `SessionUserId`, a branded `user.id` that only a checked session yields ([10](./10-sessions.md) rule 10), and an actor that's only recorded (`deletedBy`) a `SessionUserId | null`, so an ID from input is a type error. A cast gets past it; accepted.
 19. A command's name says whose rows it takes when that isn't obvious:
     - `As` plus the actor's relationship to the row: a column's (`authorId` → `AsAuthor`), or a role the command checks (`AsTeamOwner`). Not a role only the caller checks (`AsAdmin`), or a participle, which reads as the row's state (`closeAssignedTicket`).
     - `Own` where only one relationship is possible (`closeOwnAccount`).
-    - `Any` when it takes a user's row by an ID from user input without rule 18's guard (`deleteAnyComment`).
-    - Relationships with the same guards and writes share one command, named for what they have in common (`deleteCommentAsParticipant`); otherwise each gets its own.
+    - `Any` when it takes a row by an ID from user input without rule 18's guard, where an `As` or `Own` command could take the same row (`deleteAnyComment`). Not where none could (`grantRole`, `publishNotice`).
+    - Relationships whose commands would differ only in rule 18's guard share one, named for what they have in common (`closeTicketAsParticipant` for its reporter and assignee); otherwise each gets its own.
 20. A command's guards check every row it depends on, inside its transaction: the target (exists and is active), the actor (an active user or `null`), and the state (allows the change). An actor related to the target is checked in the target's query (`activeAuthor`, 05 rule 39), any other in its own.
-21. A missing, inactive, or inaccessible (rule 18) target returns one code, `[table]_not_found`, before any other guard's, so only someone who may see a row learns that it exists, or its state. Each later guard returns its own code.
-22. A command declares its return type, `CommandResult<Values, ErrorCode>` in Rust's `Result<T, E>` order, since an inferred code widens to `string`: `{ ok: true, …values }`, or `{ ok: false, error }` naming the failed guard. Not a throw or a falsy return, so the caller picks the response (a form issue, a 404, a CLI message) without a second read, and a missed case can't become a 500.
+21. A missing, inactive, or inaccessible (rule 18) target returns one code, `[table]_not_found`, before any other guard's, so only someone with access learns the row's state, or that it exists. Each later guard returns its own code.
+22. A command declares its return type, `CommandResult<Values, ErrorCode>` in Rust's `Result<T, E>` order, since an inferred code widens to `string`: `{ ok: true, …values }`, or `{ ok: false, error }` naming the failed guard. Lint requires a declared return type in command files, but not that it's `CommandResult`; accepted. Not a throw or a falsy return, so the caller picks the response (a form issue, a 404, a CLI message) without a second read, and a missed case can't become a 500.
 23. On success it may return values it already has, which strict [CQS](https://martinfowler.com/bliki/CommandQuerySeparation.html) wouldn't, so the caller needn't query for them. Each is named as a key (rule 9): `{ ok: true, userId }`, never `id` or a whole row. `Values` is such an object or `void` (`CommandResult<void, 'user_not_found'>`); the type rejects anything else, and an `ok` or `error` key.
 24. A failed guard writes nothing. A command whose failure must still write (a recorded login attempt) states it in a comment, and its test checks that write.
 
@@ -125,6 +123,7 @@ if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
 - [ ] `await` under `src/db/` or in a `cli/db/` `commands.ts` fails lint, and passes in a `cli/db/` script.
 - [ ] A `transaction` call outside a command file fails lint, on `db` and on an alias of it.
 - [ ] A sample command with a guard returns the guard's code, writes nothing, and its result narrows on `ok` in a caller.
-- [ ] A sample `As` command returns the same code for a missing, a soft-deleted, and another user's row, and a `string` as its `actorId` fails `vpr check`.
+- [ ] A sample `As` command returns the same code for a missing, a soft-deleted, and another user's row, and a `string` as its `actorId`, or as an `Any` command's recorded actor, fails `vpr check`.
+- [ ] A command without a declared return type fails lint.
 - [ ] `CommandResult` accepts `void` and an object of values, and rejects a primitive, an array, and an `ok` or `error` key.
 - [ ] A `$app/*` or `#db/app/client.ts` import in a command file fails lint.

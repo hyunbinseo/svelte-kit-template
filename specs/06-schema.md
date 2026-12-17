@@ -35,7 +35,7 @@
 
 ### Relations
 
-18. A relation with a predefined `where` names the state it narrows to: `activeAuthor` is `null` for a closed user, while `author` returns one in any state. A predefined `where` can't read the clock, so a query filters expiry itself.
+18. A relation with a predefined `where` names the state it narrows to: a session's `activeUser` is `null` once the user is closed (rule 16), while `user` returns them in any state. A predefined `where` can't read the clock, so a query filters the session's expiry itself.
 
 ### Tests
 

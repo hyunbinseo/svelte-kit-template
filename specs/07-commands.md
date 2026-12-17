@@ -27,7 +27,7 @@ closeAnyAccount(db: AppDb, input: {
 8. Keys stay flat, not nested per table (`{ user: { id } }`), since a value written to several tables (rule 33) belongs to no one table.
 9. A key is its column's name, prefixed with its table's for `id` (`userId`) and for a name two tables share with different values (`organizationName`, `teamName`).
 10. Each key's type is its column's `Select` type, not `Insert`, whose nullable columns are optional, so a forgotten key would skip the column instead of writing `null`. A nullable column the command must set uses `NonNullable<…>`; a narrower value uses its own type.
-11. Values the command derives (the clock, `deletedBy` from a checked `actorId`, a cascade's actor and reason, foreign keys it reads) aren't passed in.
+11. Values the command derives (the clock, `revokedBy` from a checked `actorId`, a cascade's actor and reason, foreign keys it reads) aren't passed in.
 12. Commands import neither `$app/*` nor any database's `client.ts`, so `cli/` and tests can call them ([02](./02-cli-separation.md)). Lint enforces it in command files.
 
 ### Placement
@@ -41,59 +41,55 @@ closeAnyAccount(db: AppDb, input: {
 
 ### Actors
 
-The command checks that `actorId` is:
+| Command                   | Caller checks | `actorId` must be             | Records       |
+| ------------------------- | ------------- | ----------------------------- | ------------- |
+| `revokeInviteAsSender`    |               | the invite's sender           | `revokedBy`   |
+| `removeMemberAsTeamOwner` |               | an owner of the member's team | `removedBy`   |
+| `revokeAnyInvite`         | admin role    |                               | `revokedBy`   |
+| `publishNotice`           | admin role    |                               | `publishedBy` |
 
-- `deleteCommentAsAuthor`: the comment's author
-- `deleteCommentAsPostAuthor`: the post's author, even on a locked comment
-- `archiveProjectAsTeamOwner`: an owner of the project's team
-
-The caller checks the role, and the command records the actor without comparing it with the row:
-
-- `deleteAnyComment`: `deletedBy`
-- `publishNotice`: `publishedBy`
-
-A remote function calls `deleteCommentAsAuthor` with the session's user:
+A remote function calls `revokeInviteAsSender` with the session's user:
 
 ```ts
-deleteCommentAsAuthor(db, {
-	commentId, // from the form
+revokeInviteAsSender(db, {
+	inviteId, // from the form
 	actorId: session.userId,
-	deletedReason: 'user_requested',
+	revokedReason: 'user_requested',
 });
 ```
 
 16. Role checks (is the actor an admin?) stay in the caller, since commands also serve the CLI, where the actor is `null`. A caller that forgets one isn't caught; accepted. A membership in the row's team or organization is row access (rule 17), not a role check.
-17. Row access (is this comment the actor's?) is a guard when the row's ID comes from user input (a form, a URL), so a caller can't forget it, except in an `Any` command (rule 23). The guard compares the actor with the row's column, read in the transaction; a membership (`AsTeamOwner`) is looked up instead.
-18. The guarded actor is passed as `actorId`, not a column's name (rule 9): `authorId` would claim what the guard checks, and `deletedBy` is only recorded.
-19. An `actorId` is a `SessionUserId`, a branded `user.id` that only a checked session yields ([11](./11-sessions.md) rule 9), so an ID from input is a type error. A recorded actor (`deletedBy`) is a `SessionUserId | null`. A cast gets past it; accepted.
+17. Row access (is this invite the actor's?) is a guard when the row's ID comes from user input (a form, a URL), so a caller can't forget it, except in an `Any` command (rule 23). The guard compares the actor with the row's column, read in the transaction; a membership (`AsTeamOwner`) is looked up instead.
+18. The guarded actor is passed as `actorId`, not a column's name (rule 9): `senderId` would claim what the guard checks, and `revokedBy` is only recorded.
+19. An `actorId` is a `SessionUserId`, a branded `user.id` that only a checked session yields ([11](./11-sessions.md) rule 9), so an ID from input is a type error. A recorded actor (`revokedBy`) is a `SessionUserId | null`. A cast gets past it; accepted.
 
 ### Naming
 
 20. A command names one intent (`closeOwnAccount`, `grantRole`); a catch-all `updateUser` would mix several intents' guards.
-21. A command's name says whose rows it takes when that isn't obvious, with `As` plus the actor's relationship to the row: a column's (`authorId` → `AsAuthor`), or a membership (`AsTeamOwner`). Not a role (`AsAdmin`), or a participle, which reads as the row's state (`closeAssignedTicket`).
+21. A command's name says whose rows it takes when that isn't obvious, with `As` plus the actor's relationship to the row: a column's (`senderId` → `AsSender`), or a membership (`AsTeamOwner`). Not a role (`AsAdmin`).
 22. `Own` replaces `As` where only one relationship is possible (`closeOwnAccount`).
-23. `Any` marks a command that takes a row by an ID from user input without rule 17's guard, where an `As` or `Own` command could take the same row (`deleteAnyComment`). Not where none could (`grantRole`, `publishNotice`).
+23. `Any` marks a command that takes a row by an ID from user input without rule 17's guard, where an `As` or `Own` command could take the same row (`revokeAnyInvite`). Not where none could (`grantRole`, `publishNotice`).
 24. Relationships whose commands would differ only in rule 17's guard share one, named for what they have in common (`closeTicketAsParticipant` for its reporter and assignee); otherwise each gets its own.
 
 ### Guards
 
-`deleteCommentAsAuthor` guards with:
+`revokeInviteAsSender` guards with:
 
 ```ts
-const comment = tx.query.comment
+const invite = tx.query.invite
 	.findFirst({
-		columns: { authorId: true, lockedAt: true },
-		where: { id: commentId, deletedAt: { isNull: true } },
-		with: { activeAuthor: { columns: { id: true } } },
+		columns: { senderId: true, acceptedAt: true },
+		where: { id: inviteId, revokedAt: { isNull: true }, expiresAt: { gt: now } },
+		with: { activeSender: { columns: { id: true } } },
 	})
 	.sync();
 
-if (!comment || comment.authorId !== actorId) return { ok: false, error: 'comment_not_found' };
-if (!comment.activeAuthor) return { ok: false, error: 'actor_not_found' };
-if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
+if (!invite || invite.senderId !== actorId) return { ok: false, error: 'invite_not_found' };
+if (!invite.activeSender) return { ok: false, error: 'actor_not_found' };
+if (invite.acceptedAt) return { ok: false, error: 'invite_accepted' };
 ```
 
-25. A command's guards check every row it depends on, inside its transaction: the target (exists and is active), the actor (an active user or `null`), and the state (allows the change). An actor related to the target is checked in the target's query (`activeAuthor`, 06 rule 18), any other in its own.
+25. A command's guards check every row it depends on, inside its transaction: the target (exists and is active), the actor (an active user or `null`), and the state (allows the change). An actor related to the target is checked in the target's query (`activeSender`, 06 rule 18), any other in its own.
 26. A missing, inactive, or inaccessible (rule 17) target returns one code, `[table]_not_found`, before any other guard's, so only someone with access learns the row's state, or that it exists. Each later guard returns its own code.
 27. A failed guard writes nothing. A command whose failure must still write (a recorded login attempt) states it in a comment, and its test checks that write.
 28. A rule the database enforces (a unique index or `CHECK`, 06 rules 12–13) still gets a guard: the guard returns a code, and the constraint catches what the guard misses.
@@ -112,7 +108,7 @@ if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
 ### Tests
 
 34. Each command has tests next to it, on `createTestAppDb` (05 rule 28), covering success and each guard's code, with no row changed on a failed guard.
-35. Tests seed inactive rows (soft-deleted, expired) beside active ones, plus inaccessible ones where row access is a guard (rule 17), one of them related to the actor in another way (for `AsPostAuthor`, the actor's comment on someone else's post), and check that the command leaves them alone.
+35. Tests seed inactive rows (soft-deleted, expired) beside active ones, plus inaccessible ones where row access is a guard (rule 17), one of them related to the actor in another way (for `AsSender`, another member's invite to the actor's team), and check that the command leaves them alone.
 
 ### Concurrency
 

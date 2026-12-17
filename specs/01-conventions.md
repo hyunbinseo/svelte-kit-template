@@ -9,7 +9,7 @@
 3. Tests sit next to the file they test (`x.ts` → `x.test.ts`).
 4. Each lint ban's message names what to use instead.
 5. `CLAUDE.md` imports `AGENTS.md`.
-6. Lint bans namespace imports (`import * as v`), so a ban on one export also covers `v.parse` ([03](./03-environment.md) rule 12).
+6. Lint bans namespace imports (`import * as v`), so a ban on one export also covers `v.parse` ([03](./03-environment.md) rule 10).
 
 ## Checks
 

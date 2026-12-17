@@ -6,13 +6,13 @@
 
 ### Scope
 
-1. `audit` is a second database ([05](./05-database.md) rule 1), laid out, migrated, and checked on open as `app` is (05 rules 2–26). `createAuditDb` passes `auditRelations`, since without any, the app's `db` would pass as an `AuditDb` (05 rule 11). Named `audit`, since "access log" usually means web server logs.
+1. `audit` is a second database ([05](./05-database.md) rule 1), laid out, migrated, and checked on open as `app` is (05 rules 2–25). `createAuditDb` passes `auditRelations`, since without any, the app's `db` would pass as an `AuditDb` (05 rule 11). Named `audit`, since "access log" usually means web server logs.
 2. Entries are stored in every mode but `development`, so e2e runs exercise logging. In `development`, the logger still runs and reads the context, so a statement that fails for lack of one (rule 17) fails in dev too, but no audit database is opened: `cli/db/migrate.ts`, `cli/db/purge.ts`, the open check, and `db:studio` skip it. Nothing is wrapped while `building` (05 rule 9) or in `createTestAppDb`.
 3. Audit entries are a legal record, not a log, so the global PII rule doesn't cover them: they hold bound params and the client IP unmasked, since 접속기록 must show whose data a statement touched (`WHERE user_id = ?`). They stay in the local audit database and are read only for their audit purpose, never by app queries. Secrets are hashed before binding ([11 Sessions](./11-sessions.md)).
 
 ### Logger
 
-4. `auditConnection` wraps a `node:sqlite` connection, and Drizzle gets the wrapped one, so every statement, transaction control included, passes through it. It exposes only the members Drizzle's driver uses; any other (`exec`, `applyChangeset`, `function`, …) throws, since it could run SQL unlogged. Not Drizzle's `logger`, which sees neither failures nor transaction control ([drizzle-orm#387](https://github.com/drizzle-team/drizzle-orm/issues/387)). A connection is wrapped after `openConnection`'s pragmas and the migration check (05 rule 21), which would otherwise throw outside a request (rule 17).
+4. `auditConnection` wraps a `node:sqlite` connection, and Drizzle gets the wrapped one, so every statement, transaction control included, passes through it. It exposes only the members Drizzle's driver uses; any other (`exec`, `applyChangeset`, `function`, …) throws, since it could run SQL unlogged. Not Drizzle's `logger`, which sees neither failures nor transaction control ([drizzle-orm#387](https://github.com/drizzle-team/drizzle-orm/issues/387)). A connection is wrapped after `openConnection`'s pragmas and the migration check (05 rule 20), which would otherwise throw outside a request (rule 17).
 5. A statement is a read only if its first keyword is `select`, since `node:sqlite` doesn't expose `sqlite3_stmt_readonly`; anything else, pragmas included, is a write, so a misread only over-logs.
 6. Every write is logged. A read is logged through `auditedDb` (rule 12), in the CLI (rule 14), and while the context's `isStaff` is true, since 접속기록 cover what 개인정보취급자 read, opted in or not. A read on `db` outside a request isn't logged.
 7. Each run of a statement is stored as an entry before it runs, so a prepared statement run twice logs twice. If logging fails, the statement doesn't run and the error is thrown, rolling back its transaction. If the statement fails, its entry is marked failed.
@@ -36,11 +36,11 @@
 
 ### Schema
 
-19. `entry_sql` holds each statement's SQL text once, unique by its SHA-256 `hash`. It's never purged, since SQL text holds no values (08 rule 4) and `createEntry` caches its IDs.
+19. `entry_sql` holds each statement's SQL text once, unique by its SHA-256 `hash`. It's never purged, since SQL text holds no values (08 rule 4).
 20. `entry` holds one logged statement: its SQL, `params` as JSON, `loggedAt`, the context (rule 15), `connectionId`, and `hasFailed`. `userId` has no foreign key, since users live in the app database.
 21. `params` encodes a `bigint` as its decimal string and a `Uint8Array` as base64, since `JSON.stringify` throws on a `bigint`, which would block the write. An encoded value and a string look alike; accepted.
 22. `connectionId` is a UUIDv7 per app connection, shared by `db` and `auditedDb`. Transactions on one connection don't interleave, so a transaction's entries are those with its `connectionId` between its `begin` and its `commit` or `rollback`, even while another process logs.
-23. Commands ([07](./07-commands.md)) write entries, each in its own immediate transaction on the audit database. `createEntry` reads the clock and finds or creates the SQL row, caching its ID by hash per `AuditDb` once its transaction commits, so a rollback or another database leaves no stale ID. `markEntryFailed` sets `hasFailed`.
+23. Commands ([07](./07-commands.md)) write entries, each in its own immediate transaction on the audit database. `createEntry` reads the clock and finds or creates the SQL row. `markEntryFailed` sets `hasFailed`.
 
 ### Protection
 
@@ -55,7 +55,7 @@
 
 ### Deployment
 
-29. `deploy/app-purge.service` and `deploy/app-purge.timer` are sample units: daily, they run `cli/db/purge.ts` with `current/node` from `current`, as `app.service`'s user, with `MODE=production` and its `DATA_DIR` and state directory (05 rule 25).
+29. `deploy/app-purge.service` and `deploy/app-purge.timer` are sample units: daily, they run `cli/db/purge.ts` with `current/node` from `current`, as `app.service`'s user, with `MODE=production` and its `DATA_DIR` and state directory (05 rule 24).
 30. `deploy/app.service` sets adapter-node's `ADDRESS_HEADER` and `XFF_DEPTH` to match `deploy/Caddyfile`, so the context's `ip` is the client's, not Caddy's.
 
 ## Files
@@ -99,4 +99,4 @@
 - [ ] `purgeEntries` deletes only expired entries, clamping month ends, on a faked clock.
 - [ ] A property of `auditedDb` fails lint in a remote file.
 - [ ] With the sample units, the purge runs and its count reaches the journal.
-- [ ] After a rolled-back `createEntry`, the next one for the same SQL creates its row; a second `AuditDb` doesn't reuse the first one's IDs.
+- [ ] After a rolled-back `createEntry`, the next one for the same SQL creates its row.

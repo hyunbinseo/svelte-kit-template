@@ -40,7 +40,7 @@
 
 ### Onboarding
 
-20. `user_profile` holds `userId` (its primary key, 06 rule 3), `name`, and `createdAt`. A user with a profile is onboarded. `name` is the template's sample field, with a length `CHECK`.
+20. `user_profile` holds `userId` (its primary key), `name`, and `createdAt`. A user with a profile is onboarded. `name` is the template's sample field, with a length `CHECK`.
 21. The onboarding form asks for `name` and a required confirmation of being 14 or older, since [개인정보 보호법](https://www.law.go.kr/법령/개인정보보호법) 제22조의2 requires a guardian's consent under 14, which the template doesn't collect. The profile's `createdAt` records when it was confirmed. The privacy policy (처리방침, 제30조) is a project's.
 22. `onboardOwnAccount` takes an `actorId` (07 rule 19) and fails with `user_not_found` for a missing or closed user and `user_already_onboarded` for an onboarded one.
 23. `findActiveUserSession` (11 rule 9) also excludes closed users, backing up the cascade (rule 27), and returns whether the user is onboarded, so `locals.session` gains `isOnboarded` with no second query.

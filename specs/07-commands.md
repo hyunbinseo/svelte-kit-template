@@ -9,8 +9,8 @@
 1. `db.transaction` requires `behavior: 'immediate'`, and its `tx` can write. Not `deferred`: reading then writing can fail with `SQLITE_BUSY_SNAPSHOT`, which the busy timeout ([05](./05-database.md) rule 10) doesn't retry. [08 Queries](./08-queries.md) adds a read-only `deferred`.
 2. A callback that returns a promise is a type error, since `node:sqlite` is sync and an async callback would commit at its first `await`. Casts and callbacks typed `any` or `unknown` get past it; accepted.
 3. A `tx` has no `transaction`, so no savepoints.
-4. `DrizzleDb` and `DrizzleTx` apply rules 1–3 to Drizzle's client and `tx` types, generic over the relations so every database's client shares them. `AppDb` and `AppTx` bind them to `appRelations` (05 rule 11). `createAppDb` casts Drizzle's client to `AppDb`, unchecked at runtime; accepted.
-5. Database code is sync, so any query or command can run in a transaction (rule 2): statements end in `.run()`, `.all()`, `.get()`, or a relational query's `.sync()`. Lint bans `await` under `src/db/` and in `cli/db/`'s `commands.ts` files; the types can't, since every chained builder is awaitable. CLI scripts in `cli/db/` may await.
+4. `DrizzleDb` and `DrizzleTx` apply rules 1–3 to Drizzle's client and `tx` types, generic over the relations so every database's client shares them. `AppDb` and `AppTx` bind them to `appRelations` (05 rule 11).
+5. Database code is sync, so any query or command can run in a transaction (rule 2): statements end in a sync method (e.g. `.all()`, or a relational query's `.sync()`). Lint bans `await` under `src/db/` and in `cli/db/`'s `commands.ts` files; the types can't, since every chained builder is awaitable. CLI scripts in `cli/db/` may await.
 
 ### Shape
 
@@ -23,7 +23,7 @@ closeAnyAccount(db: AppDb, input: {
 ```
 
 6. A command takes `db: AppDb` first, then one object, so keys can't be swapped by position.
-7. It calls `db.transaction` once and returns its result. Lint bans calling any `transaction` method outside command files and tests, matched by name, so an aliased client is caught. Bracket access and destructuring get past it; accepted. An unrelated `transaction` method (e.g. IndexedDB's) takes an inline disable.
+7. It calls `db.transaction` once and returns its result. Lint bans calling any `transaction` method outside command files and tests, matched by name, so an aliased client is caught. Bracket access and destructuring get past it; accepted.
 8. Keys stay flat, not nested per table (`{ user: { id } }`), since a value written to several tables (rule 33) belongs to no one table.
 9. A key is its column's name, prefixed with its table's for `id` (`userId`) and for a name two tables share with different values (`organizationName`, `teamName`).
 10. Each key's type is its column's `Select` type, not `Insert`, whose nullable columns are optional, so a forgotten key would skip the column instead of writing `null`. A nullable column the command must set uses `NonNullable<…>`; a narrower value uses its own type.
@@ -111,7 +111,7 @@ if (comment.lockedAt) return { ok: false, error: 'comment_locked' };
 
 ### Tests
 
-34. Each command has tests next to it, on `createTestAppDb` (05 rule 29), covering success and each guard's code, with no row changed on a failed guard.
+34. Each command has tests next to it, on `createTestAppDb` (05 rule 28), covering success and each guard's code, with no row changed on a failed guard.
 35. Tests seed inactive rows (soft-deleted, expired) beside active ones, plus inaccessible ones where row access is a guard (rule 17), one of them related to the actor in another way (for `AsPostAuthor`, the actor's comment on someone else's post), and check that the command leaves them alone.
 
 ### Concurrency

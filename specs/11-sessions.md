@@ -43,7 +43,7 @@
 
 ### Tests
 
-20. `seedUser` and `seedUserSession` live in `src/db/server/app/testing.ts` (10 rule 20). `seedUserSession` returns the cookie value with the row.
+20. `seedUser` and `seedUserSession` live in `src/db/server/app/testing.ts` (10 rule 17). `seedUserSession` returns the cookie value with the row.
 21. Unit tests cover token parsing (canonical and each malformed form) and each command (07 rule 34).
 22. E2E tests cover the cookie lifecycle on `/account`: kept, extended, and deleted for each failed case (rule 9), and logout.
 

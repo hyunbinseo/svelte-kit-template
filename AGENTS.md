@@ -17,3 +17,10 @@ Beyond lint (`eslint.config.js`):
 - Comment briefly, only what the code and docs don't say.
   - Full sentences end with punctuation.
   - A URL ends the line (`// See https://example.com`).
+
+## Tool Quirks
+
+- Env file values are quoted: Vite and Node.js both cut an unquoted value at `#`.
+- Env file values never contain `$`, even escaped: Vite expands `$NAME` with no opt-out, and Node.js's `--env-file` reads `\$` literally.
+- `DATA_DIR` is never set in `.env`: drizzle-kit loads `.env` into `process.env` first, outranking the other env files ([drizzle-kit v0.20.0](https://github.com/drizzle-team/drizzle-kit-mirror/releases/tag/v0.20.0)).
+- Links use `resolve()` with a pathname (`resolve('account')`), and a route ID only when a parameter needs filling, since a route ID carries groups like `/(user)/account` ([sveltejs/kit#14529](https://github.com/sveltejs/kit/issues/14529)).

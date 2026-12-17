@@ -6,30 +6,36 @@
 
 ### Build
 
-1. Builds keep Kit's default `version.name`, except a release build's, which is its SHA: `release:build` sets an env var that `vite.config.ts` parses with `BuildEnvSchema` ([03](./03-environment.md) rules 13 and 19). It isn't app env, so `src/env.ts` doesn't declare it.
+1. Builds keep Kit's default `version.name`, except a release build's, which is its SHA: `release:build` sets an env var that `vite.config.ts` parses with `BuildEnvSchema` ([03](./03-environment.md) rules 14 and 21). It isn't app env, so `src/env.ts` doesn't declare it.
 
 ### Release
 
 2. A release is `[deploy root]/releases/[sha]/`: that commit's tree, exported with `git archive`, as [Capistrano](https://capistranorb.com/documentation/getting-started/structure/) does. It holds no `.git`, so it doesn't depend on the checkout. The deploy root is an argument, and `release:build` fails if it's the checkout or inside it. Submodules and LFS files aren't exported; accepted.
 3. `vpr release:build [deploy root]` fails on a dirty tree (untracked files included) or a complete release (rule 6). Otherwise it installs with a frozen lockfile, builds, and prints the SHA as the only line on stdout; child output goes to stderr.
-4. Before building, `release:build` links the release's `.env.production.local` to `[deploy root]/shared/.env.production.local` by a relative path, whether or not it exists yet, so a changed secret applies on restart (03 rule 21). The other env files are committed or absent from a release. An older release, once activated, reads the current secrets, so secret names change only by adding; accepted. A changed `static` value still needs a rebuild; accepted.
-5. The release holds a copy of the Node.js that ran `release:build` (`process.execPath`) at `releases/[sha]/node`, and production runs it. It runs only on hosts with the builder's OS and CPU architecture; accepted.
+4. Before building, `release:build` links the release's `.env.production.local` to `[deploy root]/shared/.env.production.local` by a relative path, whether or not it exists yet, so a changed secret applies on restart (03 rule 24). The other env files are committed or absent from a release. An older release, once activated, reads the current secrets, so secret names change only by adding; accepted. A changed `static` value still needs a rebuild; accepted.
+5. The release holds a copy of the Node.js that ran `release:build` (`process.execPath`) at `releases/[sha]/node`. It runs only on hosts with the builder's OS and CPU architecture; accepted.
 6. Node.js is copied last, to a temporary name renamed into place, so its presence marks a complete release. `release:build` removes an incomplete release before building, so a retry starts clean.
-7. The server runs from the release directory with the release's `node`, loading env files as 03 rule 20 states.
+7. The server runs from the release directory with the release's `node`, loading env files as 03 rule 23 states.
 
 ### Activation
 
-8. `vpr release:activate [deploy root] [sha]` fails unless the release is complete. It renames a new `current` link over the old one, so `current` always exists. Links point relative to the deploy root. To activate an older release, activate `previous`'s SHA, or build and activate an older commit. Concurrent activations may race; accepted.
+8. `vpr release:activate [deploy root] [sha]` fails unless the release is complete. It renames a new `current` link over the old one, so `current` always exists. Concurrent activations may race; accepted.
 9. Activation also points `previous` at the release `current` pointed to, renamed into place the same way. Re-activating the current release leaves `previous` unchanged.
-10. When `previous` changes, activation removes the release it pointed to, unless it's the new `current`, so only `current` and `previous` remain of activated releases; never-activated builds stay. A server still running the removed release breaks; accepted, since the operator restarts after each activation (rule 13).
-11. Requests for `/_app/immutable/*` are served from `current`, falling back to `previous`, so pages of the replaced build still load their chunks ([skew protection](https://vercel.com/docs/skew-protection)). Older pages rely on SvelteKit's reload ([12 App Shell](./12-app-shell.md)).
-12. `deploy/Caddyfile` is a sample config for rule 11: it serves those chunks from the deploy root and proxies everything else to the server.
-13. `deploy/app.service` is a sample systemd unit: it runs `current/node` from `current`, with 03 rule 20's flags, and restarts on failure. Activation doesn't restart it; the operator does. It binds loopback (`HOST`) and sets `PROTOCOL_HEADER` to match Caddy, so direct requests can't bypass Caddy to spoof `Host` or `X-Forwarded-*` headers and SvelteKit's CSRF check sees the proxied scheme.
+10. `current` and `previous` point relative to the deploy root.
+11. To activate an older release, activate `previous`'s SHA, or build and activate an older commit.
+12. When `previous` changes, activation removes the release it pointed to, unless it's the new `current`, so only `current` and `previous` remain of activated releases; never-activated builds stay. A server still running the removed release breaks; accepted, since the operator restarts after each activation (rule 15).
+13. Requests for `/_app/immutable/*` are served from `current`, falling back to `previous`, so pages of the replaced build still load their chunks ([skew protection](https://vercel.com/docs/skew-protection)). Older pages rely on SvelteKit's reload ([13 App Shell](./13-app-shell.md)).
+
+### Deployment
+
+14. `deploy/Caddyfile` is a sample config for rule 13: it serves those chunks from the deploy root and proxies everything else to the server.
+15. `deploy/app.service` is a sample systemd unit: it runs `current/node` from `current`, with 03 rule 23's flags, and restarts on failure. Activation doesn't restart it; the operator does.
+16. The unit binds loopback (`HOST`) and sets `PROTOCOL_HEADER` to match Caddy, so direct requests can't bypass Caddy to spoof `Host` or `X-Forwarded-*` headers and SvelteKit's CSRF check sees the proxied scheme.
 
 ### Scripts
 
-14. Release scripts import nothing from `node_modules` and read no env, so they need no install or `MODE`. Passing rule 1's variable to the build is a child env extension (03 rule 19).
-15. The template commits no lockfile, since projects made from it commit their own; `release:build` fails without one.
+17. Release scripts import nothing from `node_modules` and read no env, so they need no install or `MODE`. Passing rule 1's variable to the build is a child env extension (03 rule 22).
+18. The template commits no lockfile, since projects made from it commit their own; `release:build` fails without one.
 
 ## Files
 

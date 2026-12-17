@@ -8,7 +8,7 @@
 2. VS Code and Zed settings make auto-import insert `#…` specifiers.
 3. Tests sit next to the file they test (`x.ts` → `x.test.ts`).
 4. Each lint ban's message names what to use instead.
-5. `AGENTS.md` holds the style lint can't enforce, and `CLAUDE.md` imports it.
+5. `CLAUDE.md` imports `AGENTS.md`.
 
 ## Checks
 

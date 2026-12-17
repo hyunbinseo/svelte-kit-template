@@ -37,14 +37,15 @@ Stop and ask when a rule is unclear, wrong, or conflicts with another. An approv
 | 03  | [Environment](./03-environment.md)                   |
 | 04  | [Build Output](./04-build-output.md)                 |
 | 05  | [Database](./05-database.md)                         |
-| 06  | [Commands](./06-commands.md)                         |
-| 07  | [Queries](./07-queries.md)                           |
-| 08  | [Audit Logging](./08-audit-logging.md)               |
-| 09  | [E2E Harness](./09-e2e-harness.md)                   |
-| 10  | [Sessions](./10-sessions.md)                         |
-| 11  | [Login and Onboarding](./11-login-and-onboarding.md) |
-| 12  | [App Shell](./12-app-shell.md)                       |
-| 13  | [Observability](./13-observability.md)               |
+| 06  | [Schema](./06-schema.md)                             |
+| 07  | [Commands](./07-commands.md)                         |
+| 08  | [Queries](./08-queries.md)                           |
+| 09  | [Audit Logging](./09-audit-logging.md)               |
+| 10  | [E2E Harness](./10-e2e-harness.md)                   |
+| 11  | [Sessions](./11-sessions.md)                         |
+| 12  | [Login and Onboarding](./12-login-and-onboarding.md) |
+| 13  | [App Shell](./13-app-shell.md)                       |
+| 14  | [Observability](./14-observability.md)               |
 
 Specs are linked as they're drafted.
 
@@ -55,5 +56,5 @@ Specs are linked as they're drafted.
 - Ask before adding a dependency.
 - Korean UI; English code and docs.
 - Keep `src/routes/layout.css`'s theme, base styles, and `btn*` utilities.
-- No PII in logs, errors, or telemetry, except the internal user ID in telemetry ([13](./13-observability.md) rule 9). Audit entries are a legal record, not a log ([08](./08-audit-logging.md) rule 3).
-- `vpr check`, `vpr lint`, and `vpr test` pass after every spec, and `vpr test:e2e` from [09](./09-e2e-harness.md) on.
+- No PII in logs, errors, or telemetry, except the internal user ID in telemetry ([14](./14-observability.md) rule 9). Audit entries are a legal record, not a log ([09](./09-audit-logging.md) rule 3).
+- `vpr check`, `vpr lint`, and `vpr test` pass after every spec, and `vpr test:e2e` from [10](./10-e2e-harness.md) on.

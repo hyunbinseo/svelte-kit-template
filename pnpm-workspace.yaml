@@ -11,5 +11,3 @@ peerDependencyRules:
     - vite
   allowedVersions:
     vite: '*'
-pmOnFail: ignore
-runtimeOnFail: ignore
